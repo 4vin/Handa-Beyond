@@ -9,7 +9,7 @@ A classroom learning site for Handa Academy. Everyone uses the same hub. It runs
 - English, Khmer, and Mathematics start blank so a teacher can add the class lessons
 - Digital Tech and Health Promotion start empty, like the other subjects
 - Teachers can create more modules and lessons, and Edit module can change a module name, sidebar group, and icon
-- Creating or editing a module opens the full emoji library, so any emoji can be chosen as the icon
+- Creating or editing a module opens an icon dropdown. Search for an emoji, then choose it
 - Opening a module shows the lessons already created on that module, and how many lessons it has
 - Create Lesson sits at the top right of each module. Its menu can upload one lesson into an existing or new module
 - Each lesson shows Edit lesson, Upload lesson, Download lesson, and Delete lesson at the bottom of the lesson. Each module shows Edit module. Upload module and Download module stay in the sidebar. A module download includes every lesson in that module
@@ -38,7 +38,7 @@ A saved lesson appears on its module. An unfinished lesson stays on that module 
 2. On home, choose the Guide card under Landing page. The guide opens on the home page and lists how to use each section. The splash map keeps Battambang shaded dark blue. On home only, that Battambang region is filled with the Cambodian flag.
 3. Press the left arrow on the sidebar edge to hide the sidebar and use the full screen. Press the right arrow on the left edge to bring the sidebar back. Open a module from the sidebar. Create new module, Upload module, and Download module sit under the subject list, between two divider lines. Download module is directly under Upload module. Open a module first, then Download module saves that whole module and its lessons. A module can still be downloaded after lessons are removed. Upload module brings back a whole module, including its lessons.
 4. Open a module to see the lessons already created there. Choose Create Lesson, pick the lesson type, and save. Use Return to Module to see the lesson, or Create another lesson to keep going. Create new module can also add a lesson in the same step. A new module can stay empty until you add lessons.
-5. Each subject and elective shows Create Lesson and Edit module. When a module asks for an icon, choose any emoji from the emoji library. Each lesson has Edit lesson, Upload lesson, Download lesson, and Delete lesson at the bottom. Upload module and Download module stay in the sidebar. Downloaded lessons and modules can be uploaded again.
+5. Each subject and elective shows Create Lesson and Edit module. When a module asks for an icon, open the dropdown and search for an emoji. Each lesson has Edit lesson, Upload lesson, Download lesson, and Delete lesson at the bottom. Upload module and Download module stay in the sidebar. Downloaded lessons and modules can be uploaded again.
 6. Open the lesson to present it. After a lesson or a quiz is saved, use Print lesson or Print quiz. Open Quiz and add matching, fill-in-the-blank, or quiz practice yourself. A quiz stays unlocked. To lock one, set a teacher PIN on the Quiz page, then choose Lock quiz. Only that PIN unlocks the full-screen quiz.
 7. Use Download all before clearing browser data or moving to another computer. The backup reminder points to that download.
 

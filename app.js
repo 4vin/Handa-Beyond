@@ -313,6 +313,7 @@
       function setSidebarOpen(open) {
         document.body.classList.toggle('sidebar-open', open);
         syncSidebarControls();
+        followHomeMap();
       }
 
       function setSidebarCollapsed(collapsed, persist) {
@@ -320,6 +321,7 @@
         document.documentElement.classList.toggle('sidebar-collapsed-pref', collapsed);
         if (persist) saveSidebarCollapsed(collapsed);
         syncSidebarControls();
+        followHomeMap();
       }
 
       function hideSidebar() {
@@ -508,13 +510,19 @@
         const stage = document.querySelector('.hub-stage');
         const img = document.querySelector('.welcome-map');
         if(!stage || !img || stage.dataset.haloView !== 'welcome') return;
-        const view = stage.getBoundingClientRect();
-        const host = img.parentElement.getBoundingClientRect();
-        const box = mapBoxForProvince(view, 0.86);
-        img.style.left = (box.left - host.left) + 'px';
-        img.style.top = (box.top - host.top) + 'px';
+        const box = mapBoxForProvince(stage.getBoundingClientRect(), 0.86);
+        img.style.left = box.left + 'px';
+        img.style.top = box.top + 'px';
         img.style.width = box.width + 'px';
         img.style.height = box.height + 'px';
+      }
+      function followHomeMap(){
+        const started = performance.now();
+        const tick = () => {
+          placeHomeMap();
+          if(performance.now() - started < 480) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
       }
       function showHubHome(){
         document.getElementById('landing-screen')?.classList.add('hidden');
@@ -4859,26 +4867,37 @@
         removedModules=updated;undoableTopics.clear();state.activeSection='';state.activeModule='map';saveState();updateHeaderUI();refreshSubjectMenu();renderActiveStage();showToast(T('Module removed.','បានលុបមុខវិជ្ជា។'));
       }
       let editingSubjectId=null;
-      let emojiPickerGroup=-1;
       function emojiLibrary(){return Array.isArray(window.HANDA_EMOJI_LIBRARY)?window.HANDA_EMOJI_LIBRARY:[];}
-      function emojiLibrarySize(){return emojiLibrary().reduce((sum,group)=>sum+(group.emoji||[]).length,0);}
-      function emojiGroupLabel(name){return T(name,({ 'Smileys & Emotion':'ស្នាមញញឹម និងអារម្មណ៍','People & Body':'មនុស្ស និងរាងកាយ','Animals & Nature':'សត្វ និងធម្មជាតិ','Food & Drink':'អាហារ និងភេសជ្ជៈ','Travel & Places':'ការធ្វើដំណើរ និងទីកន្លែង','Activities':'សកម្មភាព','Objects':'វត្ថុ','Symbols':'និមិត្តសញ្ញា','Flags':'ទង់ជាតិ' })[name]||name);}
       function paintEmojiChoices(){
-        const grid=document.getElementById('emoji-grid');
-        const groups=document.getElementById('emoji-groups');
+        const results=document.getElementById('emoji-results');
         const count=document.getElementById('emoji-count');
-        if(!grid||!groups)return;
+        if(!results)return;
         const library=emojiLibrary();
-        if(!library.length){grid.innerHTML='<p class="teach-muted">'+E(T('The emoji library could not be loaded.','មិនអាចផ្ទុកបណ្ណាល័យអ៊ីម៉ូជីបានទេ។'))+'</p>';return;}
+        if(!library.length){
+          results.innerHTML='';
+          if(count)count.textContent=T('The emoji library could not be loaded.','មិនអាចផ្ទុកបណ្ណាល័យអ៊ីម៉ូជីបានទេ។');
+          return;
+        }
         const query=(document.getElementById('emoji-search')?.value||'').trim().toLowerCase();
         const selected=document.getElementById('subject-icon')?.value||'';
-        groups.innerHTML='<button type="button" class="emoji-group'+( !query&&emojiPickerGroup<0?' is-active':'')+'" onclick="showEmojiGroup(-1)">'+E(T('All emoji','អ៊ីម៉ូជីទាំងអស់'))+'</button>'+library.map((group,index)=>'<button type="button" class="emoji-group'+( !query&&index===emojiPickerGroup?' is-active':'')+'" onclick="showEmojiGroup('+index+')">'+E(emojiGroupLabel(group.name))+'</button>').join('');
-        let items=[];
-        if(query)library.forEach(group=>(group.emoji||[]).forEach(item=>{if(String(item[1]).toLowerCase().includes(query)||item[0]===query)items.push(item);}));
-        else if(emojiPickerGroup<0)library.forEach(group=>(group.emoji||[]).forEach(item=>items.push(item)));
-        else items=((library[emojiPickerGroup]||library[0]||{}).emoji)||[];
-        grid.innerHTML=items.map(item=>'<button type="button" class="emoji-choice'+(item[0]===selected?' is-selected':'')+'" role="option" aria-label="'+E(item[1])+'" data-emoji="'+E(item[0])+'" onclick="chooseModuleEmoji(this.dataset.emoji)">'+item[0]+'</button>').join('')||'<p class="teach-muted">'+E(T('No emoji matches that search.','រកមិនឃើញអ៊ីម៉ូជីដែលត្រូវនឹងការស្វែងរកទេ។'))+'</p>';
-        if(count)count.textContent=query?T(items.length+' matching emoji', 'អ៊ីម៉ូជី '+items.length+' ដែលត្រូវគ្នា'):emojiPickerGroup<0?T('All '+emojiLibrarySize()+' emoji. Search or choose a group to narrow the library.', 'អ៊ីម៉ូជីទាំងអស់ '+emojiLibrarySize()+'។ ស្វែងរក ឬជ្រើសក្រុមដើម្បីបង្រួមបណ្ណាល័យ។'):T(items.length+' emoji in this group. The library has '+emojiLibrarySize()+' emoji.', 'អ៊ីម៉ូជី '+items.length+' ក្នុងក្រុមនេះ។ បណ្ណាល័យមានអ៊ីម៉ូជី '+emojiLibrarySize()+'។');
+        if(!query){
+          results.innerHTML='';
+          if(count)count.textContent=T('Type a word to find an emoji, such as book or music.','វាយពាក្យដើម្បីរកអ៊ីម៉ូជី ដូចជា សៀវភៅ ឬតន្ត្រី។');
+          return;
+        }
+        const items=[];
+        library.forEach(group=>(group.emoji||[]).forEach(item=>{
+          if(String(item[1]).toLowerCase().includes(query)||item[0]===query)items.push(item);
+        }));
+        const shown=items.slice(0,24);
+        results.innerHTML=shown.map(item=>'<button type="button" class="emoji-choice'+(item[0]===selected?' is-selected':'')+'" role="option" aria-label="'+E(item[1])+'" data-emoji="'+E(item[0])+'" onclick="chooseModuleEmoji(this.dataset.emoji)"><span aria-hidden="true">'+item[0]+'</span><span>'+E(item[1])+'</span></button>').join('');
+        if(count)count.textContent=items.length?T(items.length>shown.length?'Showing '+shown.length+' of '+items.length+' matches. Keep typing to narrow the list.':items.length+' matching emoji', items.length>shown.length?'បង្ហាញ '+shown.length+' ក្នុងចំណោម '+items.length+'។ សូមវាយបន្ថែមដើម្បីបង្រួមបញ្ជី។':'អ៊ីម៉ូជី '+items.length+' ដែលត្រូវគ្នា'):T('No emoji matches that search.','រកមិនឃើញអ៊ីម៉ូជីដែលត្រូវនឹងការស្វែងរកទេ។');
+      }
+      function closeEmojiPicker(){
+        const panel=document.getElementById('emoji-picker');
+        const button=document.getElementById('emoji-current');
+        if(panel)panel.hidden=true;
+        if(button)button.setAttribute('aria-expanded','false');
       }
       function toggleEmojiPicker(){
         const panel=document.getElementById('emoji-picker');
@@ -4887,35 +4906,49 @@
         const open=panel.hidden;
         panel.hidden=!open;
         if(button)button.setAttribute('aria-expanded',String(open));
-        if(open){paintEmojiChoices();document.getElementById('emoji-grid')?.scrollIntoView({block:'nearest'});document.getElementById('emoji-search')?.focus({preventScroll:true});}
+        if(open){
+          const search=document.getElementById('emoji-search');
+          if(search)search.value='';
+          paintEmojiChoices();
+          search?.focus({preventScroll:true});
+        }
       }
-      function showEmojiGroup(index){emojiPickerGroup=Number(index);const search=document.getElementById('emoji-search');if(search)search.value='';paintEmojiChoices();document.getElementById('emoji-grid')?.scrollIntoView({block:'nearest'});}
       function chooseModuleEmoji(emoji){
         if(!emoji)return;
         const input=document.getElementById('subject-icon');
         const glyph=document.getElementById('emoji-current-glyph');
         if(input)input.value=emoji;
         if(glyph)glyph.textContent=emoji;
+        closeEmojiPicker();
+        document.getElementById('emoji-current')?.focus({preventScroll:true});
+      }
+      document.addEventListener('pointerdown',event=>{
         const panel=document.getElementById('emoji-picker');
         const button=document.getElementById('emoji-current');
-        if(panel)panel.hidden=true;
-        if(button){button.setAttribute('aria-expanded','false');button.focus({preventScroll:true});}
-      }
+        if(!panel||panel.hidden)return;
+        if(panel.contains(event.target)||button?.contains(event.target))return;
+        closeEmojiPicker();
+      });
+      document.addEventListener('keydown',event=>{
+        if(event.key!=='Escape')return;
+        const panel=document.getElementById('emoji-picker');
+        if(!panel||panel.hidden)return;
+        closeEmojiPicker();
+        document.getElementById('emoji-current')?.focus({preventScroll:true});
+      });
       function renderSubjectCreator(stage){
         const subject=moduleRecord(editingSubjectId);
         const lessonChoice=subject?'':'<p class="teach-muted">'+E(T('You can add lessons to this module now, or create the module and add lessons later.','អ្នកអាចបន្ថែមមេរៀនក្នុងមុខវិជ្ជានេះឥឡូវនេះ ឬបង្កើតមុខវិជ្ជា រួចបន្ថែមមេរៀននៅពេលក្រោយ។'))+'</p>';
         const lessonButton=subject?'':'<button type="button" class="teach-btn" onclick="createSubject(event, true)">'+E(T('Create module and add a lesson','បង្កើតមុខវិជ្ជា ហើយបន្ថែមមេរៀន'))+'</button>';
         const icon=subject&&subject.icon?subject.icon:'📘';
-        const iconField='<div class="emoji-field"><p class="emoji-field-label">'+E(T('Choose an icon','ជ្រើសរើសរូបតំណាង'))+'</p><input type="hidden" id="subject-icon" value="'+E(icon)+'"><button type="button" id="emoji-current" class="emoji-current" aria-expanded="true" aria-controls="emoji-picker" onclick="toggleEmojiPicker()"><span id="emoji-current-glyph" aria-hidden="true">'+E(icon)+'</span><span>'+E(T('Any emoji from the full library','អ៊ីម៉ូជីណាមួយពីបណ្ណាល័យទាំងមូល'))+'</span></button><div id="emoji-picker" class="emoji-picker"><label class="emoji-search-label">'+E(T('Search emoji','ស្វែងរកអ៊ីម៉ូជី'))+'<input id="emoji-search" type="search" autocomplete="off" placeholder="'+E(T('Search the emoji library','ស្វែងរកក្នុងបណ្ណាល័យអ៊ីម៉ូជី'))+'"></label><div id="emoji-groups" class="emoji-groups"></div><p id="emoji-count" class="emoji-count"></p><div id="emoji-grid" class="emoji-grid" role="listbox" aria-label="'+E(T('Emoji library','បណ្ណាល័យអ៊ីម៉ូជី'))+'"></div></div></div>';
+        const iconField='<div class="emoji-field"><p class="emoji-field-label">'+E(T('Choose an icon','ជ្រើសរើសរូបតំណាង'))+'</p><input type="hidden" id="subject-icon" value="'+E(icon)+'"><button type="button" id="emoji-current" class="emoji-current" aria-expanded="false" aria-controls="emoji-picker" aria-haspopup="listbox" onclick="toggleEmojiPicker()"><span id="emoji-current-glyph" aria-hidden="true">'+E(icon)+'</span><span class="emoji-current-copy">'+E(T('Search for an icon','ស្វែងរករូបតំណាង'))+'</span><span class="emoji-caret" aria-hidden="true">▼</span></button><div id="emoji-picker" class="emoji-picker" hidden><label class="emoji-search-label">'+E(T('Search emoji','ស្វែងរកអ៊ីម៉ូជី'))+'<input id="emoji-search" type="search" autocomplete="off" placeholder="'+E(T('Search, such as book or music','ស្វែងរក ដូចជា សៀវភៅ ឬតន្ត្រី'))+'"></label><p id="emoji-count" class="emoji-count"></p><div id="emoji-results" class="emoji-results" role="listbox" aria-label="'+E(T('Emoji search results','លទ្ធផលស្វែងរកអ៊ីម៉ូជី'))+'"></div></div></div>';
         stage.innerHTML='<section class="teach-shell subject-page"><h2>'+E(subject?T('Edit module','កែប្រែមុខវិជ្ជា'):T('Create a new module','បង្កើតមុខវិជ្ជាថ្មី'))+'</h2><p class="teach-muted">'+E(T('Name the module and choose where it appears in the sidebar.','ដាក់ឈ្មោះមុខវិជ្ជា ហើយជ្រើសរើសកន្លែងបង្ហាញក្នុងរបារចំហៀង។'))+'</p><form id="subject-creator" class="subject-creator" novalidate onsubmit="createSubject(event)"><label>'+E(T('Module name in English','ឈ្មោះមុខវិជ្ជាជាភាសាអង់គ្លេស'))+'<input id="subject-name-en"></label><label>'+E(T('Module name in Khmer (optional)','ឈ្មោះមុខវិជ្ជាជាភាសាខ្មែរ (អាចមិនបំពេញ)'))+'<input id="subject-name-kh"></label>'+iconField+'<label>'+E(T('Add to','បន្ថែមទៅ'))+'<select id="subject-category"><option value="core">'+E(T('Core subjects','មុខវិជ្ជាស្នូល'))+'</option><option value="elective">'+E(T('Electives','មុខវិជ្ជាជ្រើសរើស'))+'</option></select></label>'+lessonChoice+'<p id="subject-error" role="alert" class="teach-feedback teach-error"></p><div class="teach-actions"><button type="button" id="subject-save-button" onclick="createSubject(event)" class="teach-btn teach-primary">'+E(subject?T('Save module','រក្សាទុកមុខវិជ្ជា'):T('Create module','បង្កើតមុខវិជ្ជា'))+'</button>'+lessonButton+'<button type="button" class="teach-btn" onclick="closeSubjectCreator()">'+E(T('Cancel','បោះបង់'))+'</button></div></form></section>';
         document.getElementById('subject-name-en').value=subject?subject.en:'';
         document.getElementById('subject-name-kh').value=subject?subject.kh:'';
         document.getElementById('subject-icon').value=icon;
         document.getElementById('subject-category').value=subject?subject.category:'elective';
         const search=document.getElementById('emoji-search');
-        if(search){search.addEventListener('input',paintEmojiChoices);search.addEventListener('keydown',event=>{if(event.key==='Enter')event.preventDefault();});}
-        emojiPickerGroup=-1;
-        paintEmojiChoices();
+        if(search){search.addEventListener('input',paintEmojiChoices);search.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();const first=document.querySelector('#emoji-results .emoji-choice');if(first)chooseModuleEmoji(first.dataset.emoji);});}
         document.getElementById('subject-name-en').focus({preventScroll:true});
       }
       function openSubjectCreator(id){
@@ -4952,7 +4985,7 @@
         showToast(editing?T('Module saved!','បានរក្សាទុកមុខវិជ្ជា!'):T('Module created. You can add lessons now or later.','បានបង្កើតមុខវិជ្ជា។ អ្នកអាចបន្ថែមមេរៀនឥឡូវនេះ ឬពេលក្រោយ។'));return false;
       }
       refreshSubjectMenu();
-      Object.assign(window,{openSubjectCreator,closeSubjectCreator,createSubject,editSubject,deleteModule,refreshSubjectMenu,toggleEmojiPicker,showEmojiGroup,chooseModuleEmoji,paintEmojiChoices});
+      Object.assign(window,{openSubjectCreator,closeSubjectCreator,createSubject,editSubject,deleteModule,refreshSubjectMenu,toggleEmojiPicker,chooseModuleEmoji,paintEmojiChoices});
       const LK='handa_bilingual_lessons_v2';let editData={},lessonId='',mode='cards',idx=0,flipped=false,matched=[],selected=null,order=[],feedback='',quizAnswers=[],quizDone=false,dragIndex=null;
       function E(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
       function km(){return document.body.classList.contains('lang-km');} function both(){return false;} function T(en,kh){en=en||'';kh=kh||'';if(!en)return kh;if(!kh)return en;return km()?kh:en;} function languageSubject(){return state.activeSection==='english'||state.activeSection==='khmer';} function term(p){return (languageSubject()&&km()&&p[0]&&p[2]?p[0]+' — '+p[2]:T(p[0],p[2]))||T('Look at the picture','មើលរូបភាព');} function meaning(p){return T(p[1],p[3])||T('No meaning added yet','មិនទាន់បានបន្ថែមអត្ថន័យ');}
@@ -5928,7 +5961,7 @@
         if(!stage||state.activeSection)return;
         clearPortaledHomeHelp();
         stage.dataset.haloView='welcome';
-        stage.innerHTML='<section class="welcome-quote"><img class="welcome-map" src="cambodia-map-home.svg" alt="" aria-hidden="true"><div class="welcome-main"><div class="welcome-quote-card"><span class="welcome-quote-mark" aria-hidden="true">“</span><blockquote>'+E(T('Aim for the stars. If you miss, you’ll land on the clouds.','សំដៅទៅផ្កាយ។ បើខក អ្នកនឹងធ្លាក់លើពពក។'))+'</blockquote></div><button type="button" class="welcome-landing-link" onclick="returnToLanding()">'+E(T('Landing page','ទំព័រដំបូង'))+'</button></div><button type="button" class="home-guide-card" id="home-guide-card" onclick="openHomeGuide()"><span class="home-help-emoji" aria-hidden="true">📘</span><span><strong>'+E(T('Guide','ការណែនាំ'))+'</strong><small>'+E(T('How to use each part of Handa Beyond.','របៀបប្រើផ្នែកនីមួយៗនៃ Handa Beyond។'))+'</small></span></button><div class="home-help" id="home-help">'+homeHelpCard('services',T('Special services and NGOs','សេវាពិសេស និងអង្គការ'),'🤝')+homeHelpCard('food',T('Food banks','ឃ្លាំងអាហារ'),'🍚')+homeHelpCard('police',T('Local police','នគរបាលមូលដ្ឋាន'),'🚓')+'</div><div id="home-help-dialog" class="home-help-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="home-help-title" onclick="if(event.target===this)closeHomeHelp()"><div class="home-help-dialog-card"><button type="button" class="home-help-x" onclick="closeHomeHelp()" aria-label="'+E(T('Close','បិទ'))+'">×</button><div class="home-help-body" id="home-help-body"></div></div></div></section>';
+        stage.innerHTML='<section class="welcome-quote"><img class="welcome-map" src="cambodia-map-home.svg" alt="" aria-hidden="true" draggable="false"><div class="welcome-main"><div class="welcome-quote-card"><span class="welcome-quote-mark" aria-hidden="true">“</span><blockquote>'+E(T('Aim for the stars. If you miss, you’ll land on the clouds.','សំដៅទៅផ្កាយ។ បើខក អ្នកនឹងធ្លាក់លើពពក។'))+'</blockquote></div><button type="button" class="welcome-landing-link" onclick="returnToLanding()">'+E(T('Landing page','ទំព័រដំបូង'))+'</button></div><button type="button" class="home-guide-card" id="home-guide-card" onclick="openHomeGuide()"><span class="home-help-emoji" aria-hidden="true">📘</span><span><strong>'+E(T('Guide','ការណែនាំ'))+'</strong><small>'+E(T('How to use each part of Handa Beyond.','របៀបប្រើផ្នែកនីមួយៗនៃ Handa Beyond។'))+'</small></span></button><div class="home-help" id="home-help">'+homeHelpCard('services',T('Special services and NGOs','សេវាពិសេស និងអង្គការ'),'🤝')+homeHelpCard('food',T('Food banks','ឃ្លាំងអាហារ'),'🍚')+homeHelpCard('police',T('Local police','នគរបាលមូលដ្ឋាន'),'🚓')+'</div><div id="home-help-dialog" class="home-help-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="home-help-title" onclick="if(event.target===this)closeHomeHelp()"><div class="home-help-dialog-card"><button type="button" class="home-help-x" onclick="closeHomeHelp()" aria-label="'+E(T('Close','បិទ'))+'">×</button><div class="home-help-body" id="home-help-body"></div></div></div></section>';
         placeHomeMap();
       }
       const GUIDE_STEPS=[
@@ -5936,7 +5969,7 @@
         ['Enter and home','ចូល និងទំព័រដើម','Press Enter. The map zooms into Battambang, then home opens with the quote, the Battambang map filled with the Cambodian flag, the Guide, and the resource cards. Landing page zooms back out to the splash map. On home, open Special services and NGOs, Food banks, or Local police for Battambang contacts, then close the popup with the red X.','ចុច ចូល។ ផែនទីពង្រីកចូលបាត់ដំបង រួចទំព័រដើមបើកជាមួយសម្រង់សម្ដី ផែនទីបាត់ដំបងដែលមានទង់ជាតិកម្ពុជា ការណែនាំ និងកាតធនធាន។ ទំព័រដំបូងពង្រីកចេញត្រឡប់ទៅផែនទីដំបូងវិញ។ នៅទំព័រដើម បើក សេវាពិសេស និងអង្គការ ឃ្លាំងអាហារ ឬ នគរបាលមូលដ្ឋាន ដើម្បីមើលទំនាក់ទំនងនៅបាត់ដំបង រួចបិទផ្ទាំងដោយ X ក្រហម។'],
         ['Language and light or dark mode','ភាសា និងរបៀបភ្លឺ ឬងងឹត','Use English or Khmer at the top of the page. The moon switches to dark mode, and the sun switches back to light mode. Both choices stay on this device.','ប្រើ អង់គ្លេស ឬ ខ្មែរ នៅផ្នែកខាងលើនៃទំព័រ។ ព្រះច័ន្ទប្តូរទៅរបៀបងងឹត ហើយព្រះអាទិត្យប្តូរត្រឡប់ទៅរបៀបភ្លឺ។ ជម្រើសទាំងពីរនៅលើឧបករណ៍នេះ។'],
         ['Open a module','បើកមុខវិជ្ជា','Press the left arrow on the sidebar edge to hide the sidebar. The page then uses the full screen. Press the right arrow on the left edge to bring the sidebar back. On a phone, the right arrow opens the sidebar and the left arrow hides it again. Open English, Khmer, Mathematics, Digital Tech, Health Promotion, or a module you created from the sidebar. English, Khmer, Mathematics, Digital Tech, and Health Promotion start empty, ready for the lessons you add. The Guide is on the home page, not in the sidebar. This hide or show choice stays on this device.','ចុចព្រួញឆ្វេងនៅគែមរបារចំហៀង ដើម្បីលាក់របារចំហៀង។ ទំព័រនឹងប្រើពេញអេក្រង់។ ចុចព្រួញស្តាំនៅគែមឆ្វេង ដើម្បីនាំរបារចំហៀងត្រឡប់មកវិញ។ នៅទូរស័ព្ទ ព្រួញស្តាំបើករបារចំហៀង ហើយព្រួញឆ្វេងលាក់វាម្តងទៀត។ បើក ភាសាអង់គ្លេស ភាសាខ្មែរ គណិតវិទ្យា បច្ចេកវិទ្យាឌីជីថល ការលើកកម្ពស់សុខភាព ឬមុខវិជ្ជាដែលអ្នកបានបង្កើត ពីរបារចំហៀង។ ភាសាអង់គ្លេស ភាសាខ្មែរ គណិតវិទ្យា បច្ចេកវិទ្យាឌីជីថល និងការលើកកម្ពស់សុខភាព ចាប់ផ្តើមទទេ រួចរាល់សម្រាប់មេរៀនដែលអ្នកបន្ថែម។ ការណែនាំនៅទំព័រដើម មិននៅក្នុងរបារចំហៀងទេ។ ជម្រើសលាក់ ឬបង្ហាញនេះនៅលើឧបករណ៍នេះ។'],
-        ['Create or edit a module','បង្កើត ឬកែប្រែមុខវិជ្ជា','Use Create new module to name a module in English, add a Khmer name if you want, and place it under Core subjects or Electives. Choose any emoji from the emoji library. You can add a lesson in the same step, or save the module empty. Edit module changes the name, group, and icon later. Upload module and Download module stay in the sidebar. Open a module first, then Download module saves that whole module and its lessons.','ប្រើ បង្កើតមុខវិជ្ជាថ្មី ដើម្បីដាក់ឈ្មោះមុខវិជ្ជាជាភាសាអង់គ្លេស បន្ថែមឈ្មោះខ្មែរបើអ្នកចង់ ហើយដាក់វាក្រោម មុខវិជ្ជាស្នូល ឬ មុខវិជ្ជាជ្រើសរើស។ ជ្រើសអ៊ីម៉ូជីណាមួយពីបណ្ណាល័យអ៊ីម៉ូជី។ អ្នកអាចបន្ថែមមេរៀនក្នុងជំហានដដែល ឬរក្សាទុកមុខវិជ្ជាទទេ។ កែប្រែមុខវិជ្ជា ផ្លាស់ឈ្មោះ ក្រុម និងរូបតំណាងនៅពេលក្រោយ។ បញ្ចូលមុខវិជ្ជាពីឯកសារ និង ទាញយកមុខវិជ្ជា នៅក្នុងរបារចំហៀង។ បើកមុខវិជ្ជាជាមុន រួច ទាញយកមុខវិជ្ជា រក្សាទុកមុខវិជ្ជាទាំងមូល និងមេរៀនរបស់វា។'],
+        ['Create or edit a module','បង្កើត ឬកែប្រែមុខវិជ្ជា','Use Create new module to name a module in English, add a Khmer name if you want, and place it under Core subjects or Electives. Open the icon dropdown and search for an emoji, such as book or music. You can add a lesson in the same step, or save the module empty. Edit module changes the name, group, and icon later. Upload module and Download module stay in the sidebar. Open a module first, then Download module saves that whole module and its lessons.','ប្រើ បង្កើតមុខវិជ្ជាថ្មី ដើម្បីដាក់ឈ្មោះមុខវិជ្ជាជាភាសាអង់គ្លេស បន្ថែមឈ្មោះខ្មែរបើអ្នកចង់ ហើយដាក់វាក្រោម មុខវិជ្ជាស្នូល ឬ មុខវិជ្ជាជ្រើសរើស។ បើកបញ្ជីរូបតំណាង ហើយស្វែងរកអ៊ីម៉ូជី ដូចជា សៀវភៅ ឬតន្ត្រី។ អ្នកអាចបន្ថែមមេរៀនក្នុងជំហានដដែល ឬរក្សាទុកមុខវិជ្ជាទទេ។ កែប្រែមុខវិជ្ជា ផ្លាស់ឈ្មោះ ក្រុម និងរូបតំណាងនៅពេលក្រោយ។ បញ្ចូលមុខវិជ្ជាពីឯកសារ និង ទាញយកមុខវិជ្ជា នៅក្នុងរបារចំហៀង។ បើកមុខវិជ្ជាជាមុន រួច ទាញយកមុខវិជ្ជា រក្សាទុកមុខវិជ្ជាទាំងមូល និងមេរៀនរបស់វា។'],
         ['Create and edit a lesson','បង្កើត និងកែប្រែមេរៀន','Open a module and choose Create Lesson. Flashcards are available in every module. English and Khmer can also use learning words, a case scenario, a reading passage, or a short writing task. Mathematics, Digital Tech, Health Promotion, and new modules have their own teaching formats. Write the lesson in English, Khmer, or both, then save it. An unfinished lesson stays on the module and is marked as needing content. Each lesson has Edit lesson, Upload lesson, Download lesson, and Delete lesson at the bottom.','បើកមុខវិជ្ជា ហើយជ្រើស បង្កើតមេរៀន។ កាតមាននៅគ្រប់មុខវិជ្ជា។ ភាសាអង់គ្លេស និងខ្មែរ ក៏អាចប្រើពាក្យរៀន សេណារីយ៉ូ អត្ថបទអាន ឬកិច្ចការសរសេរខ្លី។ គណិតវិទ្យា បច្ចេកវិទ្យាឌីជីថល ការលើកកម្ពស់សុខភាព និងមុខវិជ្ជាថ្មី មានទម្រង់បង្រៀនផ្ទាល់ខ្លួន។ សរសេរមេរៀនជាភាសាអង់គ្លេស ខ្មែរ ឬទាំងពីរ រួចរក្សាទុក។ មេរៀនដែលមិនទាន់រួច នៅលើមុខវិជ្ជា ហើយត្រូវបានសម្គាល់ថាត្រូវការមាតិកា។ មេរៀននីមួយៗមាន កែប្រែមេរៀន បញ្ចូលមេរៀន ទាញយកមេរៀន និង លុបមេរៀន នៅផ្នែកខាងក្រោម។'],
         ['Present, print, and practise a lesson','បង្រៀន បោះពុម្ព និងអនុវត្តមេរៀន','Open a saved lesson to present it. If the lesson has flashcards, open Flashcards and tap a card to see the other side. Lessons do not play audio. After a lesson is saved, Print lesson opens the print window. The backup reminder on that page asks you to use Download all before browser data is cleared.','បើកមេរៀនដែលបានរក្សាទុកដើម្បីបង្រៀន។ បើមេរៀនមានកាត សូមបើក កាត រួចចុចកាតដើម្បីមើលម្ខាងទៀត។ មេរៀនមិនចាក់សំឡេងទេ។ បន្ទាប់ពីរក្សាទុកមេរៀន បោះពុម្ពមេរៀន បើកបង្អួចបោះពុម្ព។ ការរំលឹកបម្រុងទុកនៅទំព័រនោះ សុំឱ្យប្រើ ទាញយកទាំងអស់ មុនពេលលុបទិន្នន័យកម្មវិធីរុករក។'],
         ['Quiz and the optional lock','សំណួរ និងការចាក់សោតាមជម្រើស','Open Quiz from the sidebar. Choose Create quiz, write matching, fill-in-the-blank, or quiz questions, then save. Quiz starts blank. Students can practise matching, fill-in-the-blank, or the quiz. Quizzes do not play audio. After a quiz is saved, Print quiz opens the print window, including the answers. Quiz questions can be downloaded and uploaded again. A normal quiz stays unlocked. To lock a quiz, save a teacher PIN of 4 to 8 digits on the Quiz page, then choose Lock quiz. The quiz fills the screen. Only that PIN unlocks it, and the PIN is not shown while the quiz is locked.','បើក សំណួរ ពីរបារចំហៀង។ ជ្រើស បង្កើតសំណួរ សរសេរការផ្គូផ្គង ការបំពេញចន្លោះ ឬសំណួរ រួចរក្សាទុក។ សំណួរចាប់ផ្តើមទទេ។ សិស្សអាចអនុវត្តការផ្គូផ្គង បំពេញចន្លោះ ឬសំណួរ។ សំណួរមិនចាក់សំឡេងទេ។ បន្ទាប់ពីរក្សាទុកសំណួរ បោះពុម្ពសំណួរ បើកបង្អួចបោះពុម្ព រួមទាំងចម្លើយ។ សំណួរអាចទាញយក និងបញ្ចូលឡើងវិញបាន។ សំណួរធម្មតានៅតែមិនចាក់សោ។ ដើម្បីចាក់សោ សូមរក្សាទុកលេខសម្ងាត់គ្រូ ៤ ដល់ ៨ ខ្ទង់នៅទំព័រសំណួរ រួចជ្រើស ចាក់សោសំណួរ។ សំណួរបង្ហាញពេញអេក្រង់។ មានតែលេខសម្ងាត់នោះទេដែលដោះសោបាន ហើយលេខសម្ងាត់មិនបង្ហាញពេលសំណួរត្រូវបានចាក់សោទេ។'],

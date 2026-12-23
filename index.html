@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1f4e79" />
   <title>Handa Beyond</title>
-  <link rel="icon" href="logo-mark.png?v=handa-beyond-78" type="image/png" />
+  <link rel="icon" href="logo-mark.png?v=handa-beyond-79" type="image/png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,500;0,9..40,700;0,9..40,800;1,9..40,500&family=Noto+Sans+Khmer:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
@@ -20,7 +20,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=handa-beyond-78" />
+  <link rel="stylesheet" href="styles.css?v=handa-beyond-79" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="tailwind-config.js"></script>
 </head>
@@ -33,10 +33,10 @@
 
   <!-- ==================== 1. LANDING SCREEN ==================== -->
   <section id="landing-screen" class="landing-screen flex-1 flex flex-col items-center justify-center p-6 sm:p-10">
-    <img class="landing-map" src="cambodia-map.svg" alt="" aria-hidden="true" />
+    <img class="landing-map" src="cambodia-map.svg" alt="" aria-hidden="true" draggable="false" />
     <div class="landing-card animate-pop">
       <div class="landing-logo">
-        <img id="landing-brand-logo" src="logo.png?v=handa-beyond-78" alt="Handa Beyond" onerror="this.onerror=null;this.src='logo.png'" />
+        <img id="landing-brand-logo" src="logo.png?v=handa-beyond-79" alt="Handa Beyond" onerror="this.onerror=null;this.src='logo.png'" />
       </div>
       <p class="landing-kicker">Handa Academy · Battambang</p>
 
@@ -112,7 +112,7 @@
     <aside class="hub-sidebar" id="hub-sidebar" aria-label="Classroom navigation">
       <div class="sidebar-brand">
         <button type="button" class="sidebar-home" onclick="returnToHubHome()" title="Back to home">
-          <img id="sidebar-brand-logo" class="sidebar-full-logo" src="logo.png?v=handa-beyond-78" alt="Handa Beyond" onerror="this.onerror=null;this.src='logo.png'" />
+          <img id="sidebar-brand-logo" class="sidebar-full-logo" src="logo.png?v=handa-beyond-79" alt="Handa Beyond" onerror="this.onerror=null;this.src='logo.png'" />
         </button>
         <button type="button" class="sidebar-close" id="sidebar-close" onclick="closeSidebar()" aria-label="Close navigation">×</button>
       </div>
@@ -300,21 +300,21 @@
   </div>
 
   <div id="start-transition" class="start-transition" hidden aria-hidden="true">
-    <img class="start-transition-map" src="cambodia-map.svg" alt="">
-    <img class="start-transition-home" src="cambodia-map-home.svg" alt="">
+    <img class="start-transition-map" src="cambodia-map.svg" alt="" draggable="false">
+    <img class="start-transition-home" src="cambodia-map-home.svg" alt="" draggable="false">
   </div>
 
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
 
   <div id="print-sheet" hidden></div>
   <input id="lesson-backup-file" type="file" accept=".json,application/json" onclick="event.stopPropagation()" onchange="importLessons(this)" hidden>
-  <script src="theme.js?v=handa-beyond-78"></script>
-  <script src="emoji-library.js?v=handa-beyond-78"></script>
-  <script src="app.js?v=handa-beyond-78"></script>
-  <script src="classroom.js?v=handa-beyond-78"></script>
-  <script src="globe.js?v=handa-beyond-78"></script>
-  <script src="translations.js?v=handa-beyond-78"></script>
-  <script src="dialogs.js?v=handa-beyond-78"></script>
-  <script src="quiz-lock.js?v=handa-beyond-78"></script>
+  <script src="theme.js?v=handa-beyond-79"></script>
+  <script src="emoji-library.js?v=handa-beyond-79"></script>
+  <script src="app.js?v=handa-beyond-79"></script>
+  <script src="classroom.js?v=handa-beyond-79"></script>
+  <script src="globe.js?v=handa-beyond-79"></script>
+  <script src="translations.js?v=handa-beyond-79"></script>
+  <script src="dialogs.js?v=handa-beyond-79"></script>
+  <script src="quiz-lock.js?v=handa-beyond-79"></script>
 </body>
 </html>

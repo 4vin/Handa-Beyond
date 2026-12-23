@@ -5,22 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1f4e79" />
   <title>Handa Beyond</title>
-  <link rel="icon" href="logo-mark.png?v=handa-beyond-82" type="image/png" />
+  <link rel="icon" href="logo-mark.png?v=handa-beyond-83" type="image/png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,500;0,9..40,700;0,9..40,800;1,9..40,500&family=Noto+Sans+Khmer:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
   <script>
     (function () {
-      var theme = 'light';
-      try { theme = localStorage.getItem('handa_theme') === 'dark' ? 'dark' : 'light'; } catch (e) {}
-      document.documentElement.setAttribute('data-theme', theme);
-      document.documentElement.style.colorScheme = theme;
+      document.documentElement.setAttribute('data-theme', 'light');
+      document.documentElement.style.colorScheme = 'light';
+      try { localStorage.removeItem('handa_theme'); } catch (e) {}
       try {
         if (localStorage.getItem('handa_sidebar_collapsed') === '1') document.documentElement.classList.add('sidebar-collapsed-pref');
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=handa-beyond-82" />
+  <link rel="stylesheet" href="styles.css?v=handa-beyond-83" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="tailwind-config.js"></script>
 </head>
@@ -36,7 +35,7 @@
     <img class="landing-map" src="cambodia-map.svg" alt="" aria-hidden="true" draggable="false" />
     <div class="landing-card animate-pop">
       <div class="landing-logo">
-        <img id="landing-brand-logo" src="logo.png?v=handa-beyond-82" alt="Handa Beyond" onerror="this.onerror=null;this.src='logo.png'" />
+        <img id="landing-brand-logo" src="logo.png?v=handa-beyond-83" alt="Handa Beyond" onerror="this.onerror=null;this.src='logo.png'" />
       </div>
       <p class="landing-kicker">Handa Academy · Battambang</p>
 
@@ -67,10 +66,6 @@
         <p><span class="en-original">Use English or Khmer to change the site language. The choice stays on this device. Lesson and quiz text shows the language you wrote, or the other language if that is the only one filled in.</span><span class="km-translation" lang="km">ប្រើ អង់គ្លេស ឬ ខ្មែរ ដើម្បីប្តូរភាសារបស់គេហទំព័រ។ ជម្រើសនេះនៅលើឧបករណ៍នេះ។ អត្ថបទមេរៀន និងសំណួរបង្ហាញភាសាដែលអ្នកបានសរសេរ ឬភាសាមួយទៀត ប្រសិនបើមានតែភាសានោះ។</span></p>
       </details>
       <details>
-        <summary><span class="en-original">How do light and dark mode work?</span><span class="km-translation" lang="km">តើរបៀបភ្លឺ និងងងឹតដំណើរការយ៉ាងដូចម្តេច?</span></summary>
-        <p><span class="en-original">The moon switches to dark mode. The sun switches back to light mode. The choice stays on this device.</span><span class="km-translation" lang="km">ព្រះច័ន្ទប្តូរទៅរបៀបងងឹត។ ព្រះអាទិត្យប្តូរត្រឡប់ទៅរបៀបភ្លឺ។ ជម្រើសនេះនៅលើឧបករណ៍នេះ។</span></p>
-      </details>
-      <details>
         <summary><span class="en-original">How do modules work?</span><span class="km-translation" lang="km">តើមុខវិជ្ជាដំណើរការយ៉ាងដូចម្តេច?</span></summary>
         <p><span class="en-original">Open a module from the sidebar. Create new module adds another module. Edit module changes its name, group, or icon. A module can stay empty until lessons are added.</span><span class="km-translation" lang="km">បើកមុខវិជ្ជាពីរបារចំហៀង។ បង្កើតមុខវិជ្ជាថ្មី បន្ថែមមុខវិជ្ជាមួយទៀត។ កែប្រែមុខវិជ្ជា ប្តូរឈ្មោះ ក្រុម ឬរូបតំណាង។ មុខវិជ្ជាអាចនៅទទេ រហូតដល់មានមេរៀន។</span></p>
       </details>
@@ -97,12 +92,6 @@
       <button type="button" id="landing-language-en" onclick="setHubLanguage(0)" aria-pressed="true">English</button>
       <button type="button" id="landing-language-km" onclick="setHubLanguage(1)" aria-pressed="false">Khmer</button>
     </div>
-    <button type="button" class="theme-toggle landing-theme-toggle" onclick="toggleHubTheme()" aria-pressed="false" aria-label="Switch to dark mode">
-      <span class="theme-icon-moon" aria-hidden="true">🌙</span>
-      <span class="theme-icon-sun" aria-hidden="true">☀️</span>
-      <span class="theme-label-light"><span class="en-original">Dark</span><span class="km-translation" lang="km">ងងឹត</span></span>
-      <span class="theme-label-dark"><span class="en-original">Light</span><span class="km-translation" lang="km">ភ្លឺ</span></span>
-    </button>
   </section>
 
   <!-- ==================== 2. MAIN CLASSROOM WORKSPACE ==================== -->
@@ -112,7 +101,7 @@
     <aside class="hub-sidebar" id="hub-sidebar" aria-label="Classroom navigation">
       <div class="sidebar-brand">
         <button type="button" class="sidebar-home" onclick="returnToHubHome()" title="Back to home">
-          <img id="sidebar-brand-logo" class="sidebar-full-logo" src="logo.png?v=handa-beyond-82" alt="Handa Beyond" onerror="this.onerror=null;this.src='logo.png'" />
+          <img id="sidebar-brand-logo" class="sidebar-full-logo" src="logo.png?v=handa-beyond-83" alt="Handa Beyond" onerror="this.onerror=null;this.src='logo.png'" />
         </button>
         <button type="button" class="sidebar-close" id="sidebar-close" onclick="closeSidebar()" aria-label="Close navigation">×</button>
       </div>
@@ -206,12 +195,6 @@
             <button type="button" id="language-en" onclick="setHubLanguage(0)" aria-pressed="true">English</button>
             <button type="button" id="language-km" onclick="setHubLanguage(1)" aria-pressed="false">Khmer</button>
           </div>
-          <button type="button" class="theme-toggle" onclick="toggleHubTheme()" aria-pressed="false" aria-label="Switch to dark mode">
-            <span class="theme-icon-moon" aria-hidden="true">🌙</span>
-            <span class="theme-icon-sun" aria-hidden="true">☀️</span>
-            <span class="theme-label-light"><span class="en-original">Dark</span><span class="km-translation" lang="km">ងងឹត</span></span>
-            <span class="theme-label-dark"><span class="en-original">Light</span><span class="km-translation" lang="km">ភ្លឺ</span></span>
-          </button>
           <button type="button" class="workspace-home" onclick="returnToHubHome()">Home</button>
         </div>
       </header>
@@ -308,14 +291,14 @@
 
   <div id="print-sheet" hidden></div>
   <input id="lesson-backup-file" type="file" accept=".json,application/json" onclick="event.stopPropagation()" onchange="importLessons(this)" hidden>
-  <script src="theme.js?v=handa-beyond-82"></script>
-  <script src="emoji-library.js?v=handa-beyond-82"></script>
-  <script src="app.js?v=handa-beyond-82"></script>
-  <script src="classroom.js?v=handa-beyond-82"></script>
-  <script src="globe.js?v=handa-beyond-82"></script>
-  <script src="translations.js?v=handa-beyond-82"></script>
-  <script src="dialogs.js?v=handa-beyond-82"></script>
-  <script src="quiz-lock.js?v=handa-beyond-82"></script>
-  <script src="tour.js?v=handa-beyond-82"></script>
+  <script src="theme.js?v=handa-beyond-83"></script>
+  <script src="emoji-library.js?v=handa-beyond-83"></script>
+  <script src="app.js?v=handa-beyond-83"></script>
+  <script src="classroom.js?v=handa-beyond-83"></script>
+  <script src="globe.js?v=handa-beyond-83"></script>
+  <script src="translations.js?v=handa-beyond-83"></script>
+  <script src="dialogs.js?v=handa-beyond-83"></script>
+  <script src="quiz-lock.js?v=handa-beyond-83"></script>
+  <script src="tour.js?v=handa-beyond-83"></script>
 </body>
 </html>

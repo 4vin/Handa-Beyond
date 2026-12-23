@@ -5,7 +5,6 @@
   let advancing = false;
   let dragStarted = false;
   let languageChosen = false;
-  let themeChosen = false;
   let openedSection = '';
 
   function khmer() { return document.body.classList.contains('lang-km'); }
@@ -47,9 +46,6 @@
   function languageTarget() {
     return landingVisible() ? '.landing-language' : '.workspace-language';
   }
-  function themeTarget() {
-    return landingVisible() ? '.landing-theme-toggle' : '.workspace-bar .theme-toggle';
-  }
   function moduleTarget() {
     return openedSection ? '[data-section="' + openedSection + '"]' : '.module-menu-item';
   }
@@ -70,7 +66,7 @@
     {
       target: '#open-landing-faq',
       title: ['FAQ', 'សំណួរដែលសួរញឹកញាប់'],
-      body: ['FAQ opens short answers about saving, language, colours, modules, lessons, Quiz, and backup.', 'សំណួរដែលសួរញឹកញាប់ បើកចម្លើយខ្លីអំពីការរក្សាទុក ភាសា ពណ៌ មុខវិជ្ជា មេរៀន សំណួរ និងការបម្រុងទុក។'],
+      body: ['FAQ opens short answers about saving, language, modules, lessons, Quiz, and backup.', 'សំណួរដែលសួរញឹកញាប់ បើកចម្លើយខ្លីអំពីការរក្សាទុក ភាសា មុខវិជ្ជា មេរៀន សំណួរ និងការបម្រុងទុក។'],
       action: ['Click FAQ to open the list.', 'ចុច សំណួរដែលសួរញឹកញាប់ ដើម្បីបើកបញ្ជី។'],
       done: function () { return document.getElementById('open-landing-faq')?.getAttribute('aria-expanded') === 'true'; }
     },
@@ -88,14 +84,6 @@
       action: ['Choose English or Khmer.', 'ជ្រើស អង់គ្លេស ឬ ខ្មែរ។'],
       pick: 'language',
       done: function () { return languageChosen; }
-    },
-    {
-      target: themeTarget,
-      title: ['Light and dark mode', 'របៀបភ្លឺ និងងងឹត'],
-      body: ['Dark and Light change the colours of the site. You can switch again later whenever you want.', 'ងងឹត និងភ្លឺ ប្តូរពណ៌របស់គេហទំព័រ។ អ្នកអាចប្តូរម្តងទៀតនៅពេលក្រោយបាន។'],
-      action: ['Choose Dark or Light.', 'ជ្រើស ងងឹត ឬ ភ្លឺ។'],
-      pick: 'theme',
-      done: function () { return themeChosen; }
     },
     {
       target: '.landing-start',
@@ -556,7 +544,6 @@
     stepIndex += 1;
     dragStarted = false;
     languageChosen = false;
-    themeChosen = false;
     paintStep();
   }
 
@@ -567,7 +554,6 @@
     dragStarted = false;
     advancing = false;
     languageChosen = false;
-    themeChosen = false;
     openedSection = '';
     paintStep();
   }
@@ -577,7 +563,6 @@
     advancing = false;
     dragStarted = false;
     languageChosen = false;
-    themeChosen = false;
     liftDialogs();
     const root = document.getElementById('site-tour');
     if (root) root.hidden = true;
@@ -610,7 +595,6 @@
       return;
     }
     if (step.pick === 'language') languageChosen = true;
-    if (step.pick === 'theme') themeChosen = true;
     if (step.readDialog) {
       setTimeout(function () { if (tourOpen) advance(); }, 0);
       return;

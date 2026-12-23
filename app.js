@@ -492,6 +492,9 @@
         const value = Number(getComputedStyle(img).opacity);
         return Number.isFinite(value) ? value : 1;
       }
+      function restingMapOpacity(){
+        return 0.82;
+      }
       function loadMap(img, src){
         const current = (img.getAttribute('src') || '').split('?')[0];
         if(current === src && img.complete && img.naturalWidth) return Promise.resolve();
@@ -548,6 +551,7 @@
         const overlay = document.getElementById('start-transition');
         const landing = document.getElementById('landing-screen');
         landing?.classList.remove('is-leaving', 'is-returning');
+        document.body.classList.remove('map-transition');
         document.querySelector('.hub-stage')?.classList.remove('map-pending', 'home-pending');
         if(overlay){
           overlay.hidden = true;
@@ -576,29 +580,30 @@
         const startBox = rectBox(landingMap.getBoundingClientRect());
         overlayBase = { w: startBox.width, h: startBox.height };
         overlay.hidden = false;
+        document.body.classList.add('map-transition');
         overlay.classList.remove('is-animating', 'is-clear', 'is-releasing');
-        await Promise.all([loadMap(overlayMap, MAP_SPLASH), loadMap(overlayHome, MAP_HOME), storageReady]);
         overlayMap.style.transition = 'none';
         overlayHome.style.transition = 'none';
         placeOverlayPair(startBox, mapOpacity(landingMap), 0);
         landingMap.style.visibility = 'hidden';
         landing.classList.add('is-leaving');
+        await Promise.all([loadMap(overlayMap, MAP_SPLASH), loadMap(overlayHome, MAP_HOME), storageReady]);
         showHubHome();
         const stage = document.querySelector('.hub-stage');
         stage?.classList.add('map-pending', 'home-pending');
         placeHomeMap();
         const homeMap = document.querySelector('.welcome-map');
         const homeBox = homeMap ? rectBox(homeMap.getBoundingClientRect()) : mapBoxForProvince(viewportBox(), 0.86);
+        const homeOpacity = restingMapOpacity();
         await nextFrame();
         overlayMap.style.transition = '';
         overlayHome.style.transition = '';
         overlay.classList.add('is-animating', 'is-clear');
-        await animateOverlayPair(homeBox, 0, homeMap ? mapOpacity(homeMap) : 0.82);
+        await animateOverlayPair(homeBox, 0, homeOpacity);
         stage?.classList.remove('home-pending');
-        await waitMs(280);
         stage?.classList.remove('map-pending');
         overlay.classList.add('is-releasing');
-        await waitMs(480);
+        await waitMs(320);
         clearStartTransition();
         landingMap.style.visibility = '';
       }
@@ -619,14 +624,14 @@
         const homeBox = rectBox(homeMap.getBoundingClientRect());
         overlayBase = { w: homeBox.width, h: homeBox.height };
         overlay.hidden = false;
+        document.body.classList.add('map-transition');
         overlay.classList.remove('is-animating', 'is-releasing');
         overlay.classList.add('is-clear');
-        await Promise.all([loadMap(overlayMap, MAP_SPLASH), loadMap(overlayHome, MAP_HOME)]);
         overlayMap.style.transition = 'none';
         overlayHome.style.transition = 'none';
-        placeOverlayPair(homeBox, 0, mapOpacity(homeMap));
+        placeOverlayPair(homeBox, 0, restingMapOpacity());
         stage.classList.add('map-pending', 'home-pending');
-        await waitMs(220);
+        await Promise.all([loadMap(overlayMap, MAP_SPLASH), loadMap(overlayHome, MAP_HOME)]);
         landing.classList.add('is-returning');
         landingMap.style.visibility = 'hidden';
         showLandingScreen();
@@ -638,9 +643,8 @@
         await animateOverlayPair(splashBox, mapOpacity(landingMap), 0);
         landingMap.style.visibility = '';
         landing.classList.remove('is-returning');
-        await waitMs(260);
         overlay.classList.add('is-releasing');
-        await waitMs(480);
+        await waitMs(320);
         clearStartTransition();
       }
       async function startLab() {
@@ -4942,7 +4946,7 @@
         const lessonButton=subject?'':'<button type="button" class="teach-btn" onclick="createSubject(event, true)">'+E(T('Create module and add a lesson','បង្កើតមុខវិជ្ជា ហើយបន្ថែមមេរៀន'))+'</button>';
         const icon=subject&&subject.icon?subject.icon:'📘';
         const iconField='<div class="emoji-field"><p class="emoji-field-label">'+E(T('Choose an icon','ជ្រើសរើសរូបតំណាង'))+'</p><input type="hidden" id="subject-icon" value="'+E(icon)+'"><button type="button" id="emoji-current" class="emoji-current" aria-expanded="false" aria-controls="emoji-picker" aria-haspopup="listbox" onclick="toggleEmojiPicker()"><span id="emoji-current-glyph" aria-hidden="true">'+E(icon)+'</span><span class="emoji-current-copy">'+E(T('Search for an icon','ស្វែងរករូបតំណាង'))+'</span><span class="emoji-caret" aria-hidden="true">▼</span></button><div id="emoji-picker" class="emoji-picker" hidden><label class="emoji-search-label">'+E(T('Search emoji','ស្វែងរកអ៊ីម៉ូជី'))+'<input id="emoji-search" type="search" autocomplete="off" placeholder="'+E(T('Search, such as book or music','ស្វែងរក ដូចជា សៀវភៅ ឬតន្ត្រី'))+'"></label><p id="emoji-count" class="emoji-count"></p><div id="emoji-results" class="emoji-results" role="listbox" aria-label="'+E(T('Emoji search results','លទ្ធផលស្វែងរកអ៊ីម៉ូជី'))+'"></div></div></div>';
-        stage.innerHTML='<section class="teach-shell subject-page"><h2>'+E(subject?T('Edit module','កែប្រែមុខវិជ្ជា'):T('Create a new module','បង្កើតមុខវិជ្ជាថ្មី'))+'</h2><p class="teach-muted">'+E(T('Name the module and choose where it appears in the sidebar.','ដាក់ឈ្មោះមុខវិជ្ជា ហើយជ្រើសរើសកន្លែងបង្ហាញក្នុងរបារចំហៀង។'))+'</p><form id="subject-creator" class="subject-creator" novalidate onsubmit="createSubject(event)"><label>'+E(T('Module name in English','ឈ្មោះមុខវិជ្ជាជាភាសាអង់គ្លេស'))+'<input id="subject-name-en"></label><label>'+E(T('Module name in Khmer (optional)','ឈ្មោះមុខវិជ្ជាជាភាសាខ្មែរ (អាចមិនបំពេញ)'))+'<input id="subject-name-kh"></label>'+iconField+'<label>'+E(T('Add to','បន្ថែមទៅ'))+'<select id="subject-category"><option value="core">'+E(T('Core subjects','មុខវិជ្ជាស្នូល'))+'</option><option value="elective">'+E(T('Electives','មុខវិជ្ជាជ្រើសរើស'))+'</option></select></label>'+lessonChoice+'<p id="subject-error" role="alert" class="teach-feedback teach-error"></p><div class="teach-actions"><button type="button" id="subject-save-button" onclick="createSubject(event)" class="teach-btn teach-primary">'+E(subject?T('Save module','រក្សាទុកមុខវិជ្ជា'):T('Create module','បង្កើតមុខវិជ្ជា'))+'</button>'+lessonButton+'<button type="button" class="teach-btn" onclick="closeSubjectCreator()">'+E(T('Cancel','បោះបង់'))+'</button></div></form></section>';
+        stage.innerHTML='<section class="teach-shell subject-page"><h2>'+E(subject?T('Edit module','កែប្រែមុខវិជ្ជា'):T('Create a new module','បង្កើតមុខវិជ្ជាថ្មី'))+'</h2><p class="teach-muted">'+E(T('Name the module and choose where it appears in the sidebar.','ដាក់ឈ្មោះមុខវិជ្ជា ហើយជ្រើសរើសកន្លែងបង្ហាញក្នុងរបារចំហៀង។'))+'</p><form id="subject-creator" class="subject-creator" novalidate onsubmit="createSubject(event)"><label>'+E(T('Module name in English','ឈ្មោះមុខវិជ្ជាជាភាសាអង់គ្លេស'))+'<input id="subject-name-en"></label><label>'+E(T('Module name in Khmer (optional)','ឈ្មោះមុខវិជ្ជាជាភាសាខ្មែរ (អាចមិនបំពេញ)'))+'<input id="subject-name-kh"></label>'+iconField+'<label>'+E(T('Add to','បន្ថែមទៅ'))+'<select id="subject-category"><option value="core">'+E(T('Core subjects','មុខវិជ្ជាស្នូល'))+'</option><option value="elective">'+E(T('Electives','មុខវិជ្ជាជ្រើសរើស'))+'</option></select></label>'+lessonChoice+'<p id="subject-error" role="alert" class="teach-feedback teach-error"></p><div class="teach-actions"><button type="button" id="subject-save-button" onclick="createSubject(event)" class="teach-btn teach-primary">'+E(subject?T('Save module','រក្សាទុកមុខវិជ្ជា'):T('Create module','បង្កើតមុខវិជ្ជា'))+'</button>'+lessonButton+'<button type="button" id="subject-cancel-button" class="teach-btn" onclick="closeSubjectCreator()">'+E(T('Cancel','បោះបង់'))+'</button></div></form></section>';
         document.getElementById('subject-name-en').value=subject?subject.en:'';
         document.getElementById('subject-name-kh').value=subject?subject.kh:'';
         document.getElementById('subject-icon').value=icon;
@@ -5375,7 +5379,7 @@
         const moduleField=practiceEditor?'':'<label class="editor-field">'+T('Module','មុខវិជ្ជា')+'<select id="lesson-module" onchange="changeLessonModule(this.value)">'+moduleChoices().map(id=>'<option value="'+id+'"'+(lessonSection===id?' selected':'')+'>'+E(T(SEC[id][0],SEC[id][1]))+'</option>').join('')+'</select></label>';
         const formatField='<label class="editor-field">'+T('Lesson type','ប្រភេទមេរៀន')+'<select id="lesson-format" onchange="changeLessonFormat(this.value)">'+formatsFor(lessonSection).map(item=>'<option value="'+item[0]+'"'+(format===item[0]?' selected':'')+'>'+E(T(item[1],item[2]))+'</option>').join('')+'</select></label>';
         const lessonBody=practiceEditor?['matchPairs','blanks','quiz'].map(activity).join(''):(moduleField+formatField+(format==='flashcards'?activity('pairs'):teachForm));
-        stage.innerHTML='<section class="teach-shell"><button type="button" class="teach-btn" onclick="'+back+'">← '+T('Back','ត្រឡប់')+'</button><h2>'+(practiceEditor?practiceTitle:T(lessonId?'Edit lesson':'Add lesson',lessonId?'កែប្រែមេរៀន':'បន្ថែមមេរៀន'))+'</h2>'+levelNote+'<p>'+T(practiceEditor?'Write the quiz yourself. Nothing is filled in for you.':'Choose a lesson type, including Flashcards, then write the content in English, Khmer, or both. Matching, fill-in-the-blank and quizzes are added later in Quiz.',practiceEditor?'សរសេរសំណួរដោយខ្លួនឯង។ គ្មានអ្វីត្រូវបានបំពេញជាមុនទេ។':'ជ្រើសប្រភេទមេរៀន រួមទាំងកាត រួចសរសេរមាតិកាជាភាសាអង់គ្លេស ខ្មែរ ឬទាំងពីរ។ ការផ្គូផ្គង បំពេញចន្លោះ និងសំណួរ ត្រូវបន្ថែមនៅផ្នែកសំណួរ។')+'</p><form id="lesson-editor" class="teach-form" novalidate><div class="editor-grid"><label class="editor-field">'+T('Title in English (optional)','ចំណងជើងជាភាសាអង់គ្លេស (អាចមិនបំពេញ)')+'<input id="title-en" value="'+E(editDraft.en)+'"></label><label class="editor-field">'+T('Title in Khmer (optional)','ចំណងជើងជាភាសាខ្មែរ (អាចមិនបំពេញ)')+'<input id="title-kh" value="'+E(editDraft.kh)+'"></label></div>'+lessonBody+'<p id="edit-error" class="teach-feedback teach-error" role="alert"></p><button type="button" id="save-lesson-button" class="teach-btn teach-primary">'+T(practiceEditor?'Save quiz':'Save lesson',practiceEditor?'រក្សាទុកសំណួរ':'រក្សាទុកមេរៀន')+'</button><p class="teach-muted">'+T('Changes are saved in this browser on this device.','ការកែប្រែត្រូវបានរក្សាទុកក្នុងកម្មវិធីរុករកលើឧបករណ៍នេះ។')+'</p></form></section>';
+        stage.innerHTML='<section class="teach-shell"><button type="button" id="editor-back-button" class="teach-btn" onclick="'+back+'">← '+T('Back','ត្រឡប់')+'</button><h2>'+(practiceEditor?practiceTitle:T(lessonId?'Edit lesson':'Add lesson',lessonId?'កែប្រែមេរៀន':'បន្ថែមមេរៀន'))+'</h2>'+levelNote+'<p>'+T(practiceEditor?'Write the quiz yourself. Nothing is filled in for you.':'Choose a lesson type, including Flashcards, then write the content in English, Khmer, or both. Matching, fill-in-the-blank and quizzes are added later in Quiz.',practiceEditor?'សរសេរសំណួរដោយខ្លួនឯង។ គ្មានអ្វីត្រូវបានបំពេញជាមុនទេ។':'ជ្រើសប្រភេទមេរៀន រួមទាំងកាត រួចសរសេរមាតិកាជាភាសាអង់គ្លេស ខ្មែរ ឬទាំងពីរ។ ការផ្គូផ្គង បំពេញចន្លោះ និងសំណួរ ត្រូវបន្ថែមនៅផ្នែកសំណួរ។')+'</p><form id="lesson-editor" class="teach-form" novalidate><div class="editor-grid"><label class="editor-field">'+T('Title in English (optional)','ចំណងជើងជាភាសាអង់គ្លេស (អាចមិនបំពេញ)')+'<input id="title-en" value="'+E(editDraft.en)+'"></label><label class="editor-field">'+T('Title in Khmer (optional)','ចំណងជើងជាភាសាខ្មែរ (អាចមិនបំពេញ)')+'<input id="title-kh" value="'+E(editDraft.kh)+'"></label></div>'+lessonBody+'<p id="edit-error" class="teach-feedback teach-error" role="alert"></p><button type="button" id="save-lesson-button" class="teach-btn teach-primary">'+T(practiceEditor?'Save quiz':'Save lesson',practiceEditor?'រក្សាទុកសំណួរ':'រក្សាទុកមេរៀន')+'</button><p class="teach-muted">'+T('Changes are saved in this browser on this device.','ការកែប្រែត្រូវបានរក្សាទុកក្នុងកម្មវិធីរុករកលើឧបករណ៍នេះ។')+'</p></form></section>';
         const editorForm=document.getElementById('lesson-editor'),saveButton=document.getElementById('save-lesson-button');
         if(editorForm)editorForm.addEventListener('submit',saveLesson);
         if(saveButton)saveButton.addEventListener('click',saveLesson);
@@ -5478,7 +5482,7 @@
       }
       function renderLessonTypePicker(stage){
         const formats=formatsFor(state.activeSection);
-        stage.innerHTML='<section class="teach-shell subject-page"><button type="button" class="teach-btn" onclick="backTopics()">← '+T('Back','ត្រឡប់')+'</button><h2>'+T('What type of lesson would you like to create?','តើអ្នកចង់បង្កើតមេរៀនប្រភេទណា?')+'</h2><div class="lesson-type-grid">'+formats.map(item=>'<button type="button" class="lesson-type-choice" onclick="chooseLessonType(\''+item[0]+'\')"><strong>'+E(T(item[1],item[2]))+'</strong></button>').join('')+'</div></section>';
+        stage.innerHTML='<section class="teach-shell subject-page"><button type="button" id="lesson-type-back" class="teach-btn" onclick="backTopics()">← '+T('Back','ត្រឡប់')+'</button><h2>'+T('What type of lesson would you like to create?','តើអ្នកចង់បង្កើតមេរៀនប្រភេទណា?')+'</h2><div class="lesson-type-grid">'+formats.map(item=>'<button type="button" class="lesson-type-choice" onclick="chooseLessonType(\''+item[0]+'\')"><strong>'+E(T(item[1],item[2]))+'</strong></button>').join('')+'</div></section>';
       }
       function renderLessonSaved(stage){
         const lesson=getLesson(savedLessonId, savedLessonModule||state.activeSection);
@@ -5961,12 +5965,12 @@
         if(!stage||state.activeSection)return;
         clearPortaledHomeHelp();
         stage.dataset.haloView='welcome';
-        stage.innerHTML='<section class="welcome-quote"><img class="welcome-map" src="cambodia-map-home.svg" alt="" aria-hidden="true" draggable="false"><div class="welcome-main"><div class="welcome-quote-card"><span class="welcome-quote-mark" aria-hidden="true">“</span><blockquote>'+E(T('Aim for the stars. If you miss, you’ll land on the clouds.','សំដៅទៅផ្កាយ។ បើខក អ្នកនឹងធ្លាក់លើពពក។'))+'</blockquote></div><button type="button" class="welcome-landing-link" onclick="returnToLanding()">'+E(T('Landing page','ទំព័រដំបូង'))+'</button></div><button type="button" class="home-guide-card" id="home-guide-card" onclick="openHomeGuide()"><span class="home-help-emoji" aria-hidden="true">📘</span><span><strong>'+E(T('Guide','ការណែនាំ'))+'</strong><small>'+E(T('How to use each part of Handa Beyond.','របៀបប្រើផ្នែកនីមួយៗនៃ Handa Beyond។'))+'</small></span></button><div class="home-help" id="home-help">'+homeHelpCard('services',T('Special services and NGOs','សេវាពិសេស និងអង្គការ'),'🤝')+homeHelpCard('food',T('Food banks','ឃ្លាំងអាហារ'),'🍚')+homeHelpCard('police',T('Local police','នគរបាលមូលដ្ឋាន'),'🚓')+'</div><div id="home-help-dialog" class="home-help-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="home-help-title" onclick="if(event.target===this)closeHomeHelp()"><div class="home-help-dialog-card"><button type="button" class="home-help-x" onclick="closeHomeHelp()" aria-label="'+E(T('Close','បិទ'))+'">×</button><div class="home-help-body" id="home-help-body"></div></div></div></section>';
+        stage.innerHTML='<section class="welcome-quote"><img class="welcome-map" src="cambodia-map-home.svg" alt="" aria-hidden="true" draggable="false"><div class="welcome-main"><div class="welcome-quote-card"><span class="welcome-quote-mark" aria-hidden="true">“</span><blockquote>'+E(T('Aim for the stars. If you miss, you’ll land on the clouds.','សំដៅទៅផ្កាយ។ បើខក អ្នកនឹងធ្លាក់លើពពក។'))+'</blockquote></div><button type="button" class="welcome-landing-link" onclick="returnToLanding()">'+E(T('Landing page','ទំព័រដំបូង'))+'</button></div><div class="home-guide-row"><button type="button" class="home-guide-card" id="home-guide-card" onclick="openHomeGuide()"><span class="home-help-emoji" aria-hidden="true">📘</span><span><strong>'+E(T('Guide','ការណែនាំ'))+'</strong><small>'+E(T('Written steps for each part.','ជំហានសរសេរសម្រាប់ផ្នែកនីមួយៗ។'))+'</small></span></button><button type="button" class="home-guide-card home-demo-card" id="home-demo-card" onclick="startSiteTour()"><span class="home-help-emoji" aria-hidden="true">➡️</span><span><strong>'+E(T('Demo','ការបង្ហាញ'))+'</strong><small>'+E(T('Click through the site with arrows.','ចុចឆ្លងកាត់គេហទំព័រតាមព្រួញ។'))+'</small></span></button></div><div class="home-help" id="home-help">'+homeHelpCard('services',T('Special services and NGOs','សេវាពិសេស និងអង្គការ'),'🤝')+homeHelpCard('food',T('Food banks','ឃ្លាំងអាហារ'),'🍚')+homeHelpCard('police',T('Local police','នគរបាលមូលដ្ឋាន'),'🚓')+'</div><div id="home-help-dialog" class="home-help-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="home-help-title" onclick="if(event.target===this)closeHomeHelp()"><div class="home-help-dialog-card"><button type="button" class="home-help-x" onclick="closeHomeHelp()" aria-label="'+E(T('Close','បិទ'))+'">×</button><div class="home-help-body" id="home-help-body"></div></div></div></section>';
         placeHomeMap();
       }
       const GUIDE_STEPS=[
         ['Splash page, logo, and FAQ','ទំព័រដំបូង ឡូហ្គោ និងសំណួរដែលសួរញឹកញាប់','The splash page shows the Handa Beyond logo, the Cambodia map, and Enter. Under A note from the creator, FAQ opens a dropdown about saving, language, light and dark mode, modules, lessons, Quiz, the optional quiz lock, and upload and download. Open A note from the creator to read the letter, then close it with the X.','ទំព័រដំបូងបង្ហាញឡូហ្គោ Handa Beyond ផែនទីកម្ពុជា និង ចូល។ នៅក្រោម សារពីអ្នកបង្កើត សំណួរដែលសួរញឹកញាប់ បើកបញ្ជីអំពីការរក្សាទុក ភាសា របៀបភ្លឺនិងងងឹត មុខវិជ្ជា មេរៀន សំណួរ ការចាក់សោសំណួរតាមជម្រើស និងការបញ្ចូលនិងទាញយក។ បើក សារពីអ្នកបង្កើត ដើម្បីអានសំបុត្រ រួចបិទដោយ X។'],
-        ['Enter and home','ចូល និងទំព័រដើម','Press Enter. The map zooms into Battambang, then home opens with the quote, the Battambang map filled with the Cambodian flag, the Guide, and the resource cards. Landing page zooms back out to the splash map. On home, open Special services and NGOs, Food banks, or Local police for Battambang contacts, then close the popup with the red X.','ចុច ចូល។ ផែនទីពង្រីកចូលបាត់ដំបង រួចទំព័រដើមបើកជាមួយសម្រង់សម្ដី ផែនទីបាត់ដំបងដែលមានទង់ជាតិកម្ពុជា ការណែនាំ និងកាតធនធាន។ ទំព័រដំបូងពង្រីកចេញត្រឡប់ទៅផែនទីដំបូងវិញ។ នៅទំព័រដើម បើក សេវាពិសេស និងអង្គការ ឃ្លាំងអាហារ ឬ នគរបាលមូលដ្ឋាន ដើម្បីមើលទំនាក់ទំនងនៅបាត់ដំបង រួចបិទផ្ទាំងដោយ X ក្រហម។'],
+        ['Enter and home','ចូល និងទំព័រដើម','Press Enter. The map zooms into Battambang, then home opens with the quote, the Battambang map filled with the Cambodian flag, the Guide, and the resource cards. Landing page zooms back out to the splash map. On home, Guide opens the written steps, and Demo walks through the site with arrows and short instructions. Open Special services and NGOs, Food banks, or Local police for Battambang contacts, then close the popup with the red X.','ចុច ចូល។ ផែនទីពង្រីកចូលបាត់ដំបង រួចទំព័រដើមបើកជាមួយសម្រង់សម្ដី ផែនទីបាត់ដំបងដែលមានទង់ជាតិកម្ពុជា ការណែនាំ និងកាតធនធាន។ ទំព័រដំបូងពង្រីកចេញត្រឡប់ទៅផែនទីដំបូងវិញ។ នៅទំព័រដើម ការណែនាំបើកជំហានសរសេរ ហើយ ការបង្ហាញ នាំអ្នកឆ្លងកាត់គេហទំព័រដោយព្រួញ និងការណែនាំខ្លី។ បើក សេវាពិសេស និងអង្គការ ឃ្លាំងអាហារ ឬ នគរបាលមូលដ្ឋាន ដើម្បីមើលទំនាក់ទំនងនៅបាត់ដំបង រួចបិទផ្ទាំងដោយ X ក្រហម។'],
         ['Language and light or dark mode','ភាសា និងរបៀបភ្លឺ ឬងងឹត','Use English or Khmer at the top of the page. The moon switches to dark mode, and the sun switches back to light mode. Both choices stay on this device.','ប្រើ អង់គ្លេស ឬ ខ្មែរ នៅផ្នែកខាងលើនៃទំព័រ។ ព្រះច័ន្ទប្តូរទៅរបៀបងងឹត ហើយព្រះអាទិត្យប្តូរត្រឡប់ទៅរបៀបភ្លឺ។ ជម្រើសទាំងពីរនៅលើឧបករណ៍នេះ។'],
         ['Open a module','បើកមុខវិជ្ជា','Press the left arrow on the sidebar edge to hide the sidebar. The page then uses the full screen. Press the right arrow on the left edge to bring the sidebar back. On a phone, the right arrow opens the sidebar and the left arrow hides it again. Open English, Khmer, Mathematics, Digital Tech, Health Promotion, or a module you created from the sidebar. English, Khmer, Mathematics, Digital Tech, and Health Promotion start empty, ready for the lessons you add. The Guide is on the home page, not in the sidebar. This hide or show choice stays on this device.','ចុចព្រួញឆ្វេងនៅគែមរបារចំហៀង ដើម្បីលាក់របារចំហៀង។ ទំព័រនឹងប្រើពេញអេក្រង់។ ចុចព្រួញស្តាំនៅគែមឆ្វេង ដើម្បីនាំរបារចំហៀងត្រឡប់មកវិញ។ នៅទូរស័ព្ទ ព្រួញស្តាំបើករបារចំហៀង ហើយព្រួញឆ្វេងលាក់វាម្តងទៀត។ បើក ភាសាអង់គ្លេស ភាសាខ្មែរ គណិតវិទ្យា បច្ចេកវិទ្យាឌីជីថល ការលើកកម្ពស់សុខភាព ឬមុខវិជ្ជាដែលអ្នកបានបង្កើត ពីរបារចំហៀង។ ភាសាអង់គ្លេស ភាសាខ្មែរ គណិតវិទ្យា បច្ចេកវិទ្យាឌីជីថល និងការលើកកម្ពស់សុខភាព ចាប់ផ្តើមទទេ រួចរាល់សម្រាប់មេរៀនដែលអ្នកបន្ថែម។ ការណែនាំនៅទំព័រដើម មិននៅក្នុងរបារចំហៀងទេ។ ជម្រើសលាក់ ឬបង្ហាញនេះនៅលើឧបករណ៍នេះ។'],
         ['Create or edit a module','បង្កើត ឬកែប្រែមុខវិជ្ជា','Use Create new module to name a module in English, add a Khmer name if you want, and place it under Core subjects or Electives. Open the icon dropdown and search for an emoji, such as book or music. You can add a lesson in the same step, or save the module empty. Edit module changes the name, group, and icon later. Upload module and Download module stay in the sidebar. Open a module first, then Download module saves that whole module and its lessons.','ប្រើ បង្កើតមុខវិជ្ជាថ្មី ដើម្បីដាក់ឈ្មោះមុខវិជ្ជាជាភាសាអង់គ្លេស បន្ថែមឈ្មោះខ្មែរបើអ្នកចង់ ហើយដាក់វាក្រោម មុខវិជ្ជាស្នូល ឬ មុខវិជ្ជាជ្រើសរើស។ បើកបញ្ជីរូបតំណាង ហើយស្វែងរកអ៊ីម៉ូជី ដូចជា សៀវភៅ ឬតន្ត្រី។ អ្នកអាចបន្ថែមមេរៀនក្នុងជំហានដដែល ឬរក្សាទុកមុខវិជ្ជាទទេ។ កែប្រែមុខវិជ្ជា ផ្លាស់ឈ្មោះ ក្រុម និងរូបតំណាងនៅពេលក្រោយ។ បញ្ចូលមុខវិជ្ជាពីឯកសារ និង ទាញយកមុខវិជ្ជា នៅក្នុងរបារចំហៀង។ បើកមុខវិជ្ជាជាមុន រួច ទាញយកមុខវិជ្ជា រក្សាទុកមុខវិជ្ជាទាំងមូល និងមេរៀនរបស់វា។'],
@@ -6049,7 +6053,7 @@
           const buttons=[['match',T('Line matching','ផ្គូផ្គងបន្ទាត់')],['blank',T('Fill in the blank','បំពេញចន្លោះ')],['quiz',T('Quiz','សំណួរ')]].filter(item=>modes.includes(item[0])).map(item=>'<button type="button" class="teach-btn" onclick="openQuizLesson(\''+section+'\',\''+id+'\',\''+item[0]+'\')">'+E(item[1])+'</button>').join('');
           items.push('<article class="quiz-lesson"><strong>'+E(T(d.en,d.kh))+'</strong><div class="teach-actions">'+(buttons||'<span class="teach-muted">'+E(T('This quiz still needs questions.','សំណួរនេះនៅត្រូវការសំណួរ។'))+'</span>')+'<button type="button" class="teach-btn" onclick="editPractice(\''+id+'\',\''+section+'\')">'+E(T('Edit quiz','កែប្រែសំណួរ'))+'</button><button type="button" class="teach-btn print-work" onclick="printQuizRecord(\''+id+'\',\''+section+'\')">'+E(T('Print quiz','បោះពុម្ពសំណួរ'))+'</button></div></article>');
         });
-        stage.innerHTML='<section class="teach-shell quiz-page"><h2>'+E(T('Quiz','សំណួរ'))+'</h2><p class="teach-muted">'+E(T('Create a quiz for any subject. Quiz starts blank. You write the questions yourself.','បង្កើតសំណួរសម្រាប់មុខវិជ្ជាណាមួយ។ សំណួរចាប់ផ្តើមទទេ។ អ្នកសរសេរសំណួរដោយខ្លួនឯង។'))+'</p><div class="teach-actions"><button type="button" class="teach-btn teach-primary" onclick="addQuizPractice(\'quiz\')">'+E(T('Create quiz','បង្កើតសំណួរ'))+'</button><button type="button" class="teach-btn transfer-download" onclick="exportLessons(\'quiz\')">↓ '+E(T('Download quiz questions','ទាញយកសំណួរ'))+'</button><button type="button" class="teach-btn transfer-upload" onclick="chooseLessonFile()">↑ '+E(T('Upload quiz questions','បញ្ចូលសំណួរពីឯកសារ'))+'</button></div>'+backupReminder()+(items.join('')||'<p class="teach-note">'+E(T('No quizzes yet.','មិនទាន់មានសំណួរទេ។'))+'</p>')+'</section>';
+        stage.innerHTML='<section class="teach-shell quiz-page"><h2>'+E(T('Quiz','សំណួរ'))+'</h2><p class="teach-muted">'+E(T('Create a quiz for any subject. Quiz starts blank. You write the questions yourself.','បង្កើតសំណួរសម្រាប់មុខវិជ្ជាណាមួយ។ សំណួរចាប់ផ្តើមទទេ។ អ្នកសរសេរសំណួរដោយខ្លួនឯង។'))+'</p><div class="teach-actions"><button type="button" id="create-quiz-button" class="teach-btn teach-primary" onclick="addQuizPractice(\'quiz\')">'+E(T('Create quiz','បង្កើតសំណួរ'))+'</button><button type="button" class="teach-btn transfer-download" onclick="exportLessons(\'quiz\')">↓ '+E(T('Download quiz questions','ទាញយកសំណួរ'))+'</button><button type="button" class="teach-btn transfer-upload" onclick="chooseLessonFile()">↑ '+E(T('Upload quiz questions','បញ្ចូលសំណួរពីឯកសារ'))+'</button></div>'+backupReminder()+(items.join('')||'<p class="teach-note">'+E(T('No quizzes yet.','មិនទាន់មានសំណួរទេ។'))+'</p>')+'</section>';
       }
       function teachLines(text){return String(text||'').split(/\n+/).map(line=>line.trim()).filter(Boolean);}
       function renderTeachContent(d){
@@ -6123,7 +6127,7 @@
           const levelNote=state.activeSection.startsWith('custom_subject_')&&hasLevels(state.activeSection)?`<p class="teach-note">${T('Level '+normalizeLvl(state.currentLevel)+': add or edit lessons for this level. Select another level in the sidebar to manage its lessons.','កម្រិត '+normalizeLvl(state.currentLevel)+'៖ បន្ថែម ឬកែប្រែមេរៀនសម្រាប់កម្រិតនេះ។ ជ្រើសរើសកម្រិតផ្សេងក្នុងរបារចំហៀង ដើម្បីគ្រប់គ្រងមេរៀន។')}</p>`:'';
           const moduleButtons=[[T('Edit module','កែប្រែមុខវិជ្ជា'),'editSubject()']].concat(!moduleIsCore(state.activeSection)?[[T('Delete module','លុបមុខវិជ្ជា'),'deleteModule()']]:[]);
           const moduleMenu=moduleButtons.map(item=>'<button type="button" class="teach-btn'+(item[0]===T('Delete module','លុបមុខវិជ្ជា')?' lesson-delete':'')+'" onclick="'+item[1]+'">'+E(item[0])+'</button>').join('');
-          const createControl='<button type="button" class="teach-btn teach-primary" onclick="openLessonTypePicker()">'+E(T('Create Lesson','បង្កើតមេរៀន'))+'</button><button type="button" class="teach-btn" onclick="downloadSubjectLesson()">'+E(T('Download Lesson','ទាញយកមេរៀន'))+'</button>';
+          const createControl='<button type="button" id="create-lesson-button" class="teach-btn teach-primary" onclick="openLessonTypePicker()">'+E(T('Create Lesson','បង្កើតមេរៀន'))+'</button><button type="button" class="teach-btn" onclick="downloadSubjectLesson()">'+E(T('Download Lesson','ទាញយកមេរៀន'))+'</button>';
           const lessonCards=ready.length||drafts.length?`<div class="teach-grid">${ready.concat(drafts).map(id=>{const d=getLesson(id);const draft=!lessonReady(d);return `<article class="topic-card-wrap"><button type="button" class="teach-card topic-open" data-open-lesson="${E(id)}"><span class="topic-icon">${topicIcon(id)}</span><strong>${E(T(d.en,d.kh)||T('Untitled lesson','មេរៀនគ្មានចំណងជើង'))}</strong><small>${E(draft?T('Needs content','ត្រូវការមាតិកា'):formatLabel(lessonFormatOf(d)))}</small></button>${lessonActionRow("editLesson('"+id+"')","uploadLesson('"+id+"')","downloadLesson('"+id+"')","deleteTopic('"+id+"')")}</article>`;}).join('')}</div>`:`<p class="teach-note">${T('No lessons yet.','មិនទាន់មានមេរៀនទេ។')}</p>`;
           stage.innerHTML=`<section class="teach-shell subject-page"><div class="subject-head"><div><h2>${E(T(SEC[state.activeSection][0],SEC[state.activeSection][1]))}</h2><p class="teach-muted">${T('Lessons created for this module.','មេរៀនដែលបានបង្កើតសម្រាប់មុខវិជ្ជានេះ។')}</p><p class="subject-lesson-total">${E(lessonCountLabel(ready.length))}</p></div><div class="subject-head-actions">${createControl}${moduleMenu}</div></div>${levelNote}${lessonCards}${removedCount()?`<button class="teach-btn" onclick="restoreTopics()">↶ ${T('Restore deleted topics','ស្ដារប្រធានបទដែលបានលុប')} (${removedCount()})</button>`:''}${lessonStorageError?`<p class="teach-error" role="alert">${E(storageWarning())}</p>`:''}</section>`;
           stage.querySelectorAll('[data-open-lesson]').forEach(b=>b.onclick=()=>openLesson(b.dataset.openLesson));

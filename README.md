@@ -27,7 +27,7 @@ A classroom learning site for Handa Academy. Everyone uses the same hub. It runs
 - The landing page FAQ explains how saving, language, modules, lessons, Quiz, the optional quiz lock, and upload and download work
 - Class list, Class Wheel, World Globe, and a local progress book
 - A note from the creator, with the class photo at the bottom of the letter
-- The Guide sits on the home page under Landing page. The Guide card opens the steps for each section. On home, Battambang is filled with the Cambodian flag
+- Home has Guide and Demo under Landing page. Guide opens the written steps. Demo walks through the site with arrows and short instructions. On home, Battambang is filled with the Cambodian flag
 - Lesson import and export as JSON, including a full backup
 
 A saved lesson appears on its module. An unfinished lesson stays on that module and is marked as needing content.
@@ -35,7 +35,7 @@ A saved lesson appears on its module. An unfinished lesson stays on that module 
 ## How to use it
 
 1. Press Enter. In Khmer the button says ចូល. Home returns to the welcome page that appears after Enter. Enter zooms into the shaded Battambang area on the splash map, then opens the welcome page with that zoomed Battambang map as the background. The welcome page shows the quote Aim for the stars. If you miss, you’ll land on the clouds. with the Khmer សំដៅទៅផ្កាយ។ បើខក អ្នកនឹងធ្លាក់លើពពក។. The Landing page link zooms back out from that home map and returns to the splash map. At the bottom of home, three small containers open like the note from the creator: a popup that zooms in for special services and NGOs, food support, and Battambang police contacts. A red X closes the popup.
-2. On home, choose the Guide card under Landing page. The guide opens on the home page and lists how to use each section. The splash map keeps Battambang shaded dark blue. On home only, that Battambang region is filled with the Cambodian flag.
+2. On home, Guide and Demo sit side by side under Landing page. Guide opens the written steps. Demo starts only when you click it, then asks you to click, open, and upload each part of the site. The instructions leave when the demo ends, and they stay away until you click Demo again. The splash map keeps Battambang shaded dark blue. On home only, that Battambang region is filled with the Cambodian flag.
 3. Press the left arrow on the sidebar edge to hide the sidebar and use the full screen. Press the right arrow on the left edge to bring the sidebar back. Open a module from the sidebar. Create new module, Upload module, and Download module sit under the subject list, between two divider lines. Download module is directly under Upload module. Open a module first, then Download module saves that whole module and its lessons. A module can still be downloaded after lessons are removed. Upload module brings back a whole module, including its lessons.
 4. Open a module to see the lessons already created there. Choose Create Lesson, pick the lesson type, and save. Use Return to Module to see the lesson, or Create another lesson to keep going. Create new module can also add a lesson in the same step. A new module can stay empty until you add lessons.
 5. Each subject and elective shows Create Lesson and Edit module. When a module asks for an icon, open the dropdown and search for an emoji. Each lesson has Edit lesson, Upload lesson, Download lesson, and Delete lesson at the bottom. Upload module and Download module stay in the sidebar. Downloaded lessons and modules can be uploaded again.

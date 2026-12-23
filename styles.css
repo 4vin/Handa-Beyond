@@ -2693,9 +2693,11 @@ body.halo-visible .hub-stage { padding-bottom: 128px; }
 .home-help-dialog.is-closing .home-help-dialog-card { animation: letterCardOut .26s cubic-bezier(.4, 0, .2, 1) both; }
 .home-help-dialog-card {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: min(760px, 100%);
   max-height: 90vh;
-  overflow: auto;
+  overflow: hidden;
   padding: 28px 28px 24px;
   border: 1px solid var(--hub-line);
   border-radius: 22px;
@@ -2725,6 +2727,8 @@ body.halo-visible .hub-stage { padding-bottom: 128px; }
   outline-offset: 2px;
 }
 .home-help-body {
+  min-height: 0;
+  overflow: auto;
   padding: 8px 36px 4px 0;
   text-align: left;
 }
@@ -3023,7 +3027,14 @@ html[data-theme="dark"] .site-tour-card {
   color: #f4f7fb;
 }
 html[data-theme="dark"] .site-tour-card p,
-html[data-theme="dark"] .site-tour-count { color: #e4edf5; }
+html[data-theme="dark"] .site-tour-count,
+html[data-theme="dark"] .site-tour-kicker { color: #e4edf5; }
+html[data-theme="dark"] .site-tour-progress { background: #243140; }
+html[data-theme="dark"] .site-tour-progress span { background: #8eb6dc; }
+html[data-theme="dark"] .site-tour-action {
+  background: #243140;
+  color: #f4f7fb;
+}
 html[data-theme="dark"] .welcome-landing-link {
   background: #3d7eae;
   border-color: transparent;
@@ -3394,7 +3405,7 @@ html[data-theme="dark"] .quiz-lock-error { color: #fecdd3; }
 .site-tour {
   position: fixed;
   inset: 0;
-  z-index: 3200;
+  z-index: 3600;
   pointer-events: none;
 }
 .site-tour-shade {
@@ -3406,9 +3417,9 @@ html[data-theme="dark"] .quiz-lock-error { color: #fecdd3; }
 .site-tour-front { z-index: 3400 !important; }
 .site-tour-ring {
   position: fixed;
-  border: 3px solid #f4c430;
-  border-radius: 16px;
-  box-shadow: 0 0 0 9999px rgba(15, 23, 42, .46), 0 0 0 6px rgba(244, 196, 48, .35);
+  border: 3px solid #e0b000;
+  border-radius: 18px;
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, .42), 0 0 0 7px rgba(224, 176, 0, .28);
   pointer-events: none;
   transition: top .2s ease, left .2s ease, width .2s ease, height .2s ease;
 }
@@ -3423,25 +3434,47 @@ html[data-theme="dark"] .quiz-lock-error { color: #fecdd3; }
 .site-tour-card {
   position: fixed;
   z-index: 1;
-  width: min(360px, calc(100vw - 24px));
-  padding: 16px 16px 14px;
-  border: 2px solid #1f4e79;
-  border-radius: 16px;
+  width: min(400px, calc(100vw - 24px));
+  padding: 18px 18px 16px;
+  border: 1px solid #d5e2ee;
+  border-radius: 20px;
   background: #fff;
   color: #1c2833;
-  box-shadow: 0 16px 36px rgba(15, 23, 42, .28);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, .22);
   pointer-events: auto;
 }
-.site-tour-count {
-  margin: 0 0 6px;
+.site-tour-kicker {
+  margin: 0 0 4px;
   color: #1f4e79;
   font-size: 12px;
   font-weight: 800;
-  letter-spacing: .04em;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.site-tour-count {
+  margin: 0 0 8px;
+  color: #5b6b7c;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+.site-tour-progress {
+  height: 6px;
+  margin: 0 0 12px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #e7eef5;
+}
+.site-tour-progress span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: #1f4e79;
 }
 .site-tour-card h2 {
   margin: 0 0 8px;
-  font-size: 1.15rem;
+  font-size: 1.2rem;
   line-height: 1.3;
 }
 .site-tour-card p {
@@ -3449,7 +3482,17 @@ html[data-theme="dark"] .quiz-lock-error { color: #fecdd3; }
   color: #334155;
   font-size: .95rem;
   font-weight: 700;
-  line-height: 1.5;
+  line-height: 1.55;
+}
+.site-tour-action {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f4f8fb;
+  color: #1f4e79;
+  font-size: .92rem;
+  font-weight: 800;
+  line-height: 1.45;
 }
 .site-tour-actions {
   display: flex;
@@ -3476,7 +3519,9 @@ html[data-theme="dark"] .quiz-lock-error { color: #fecdd3; }
 }
 .site-tour-actions button:focus-visible { outline: 3px solid #8fb4d6; outline-offset: 2px; }
 body.lang-km .site-tour-card h2,
-body.lang-km .site-tour-card p { line-height: 1.65; }
+body.lang-km .site-tour-card p,
+body.lang-km .site-tour-action { line-height: 1.7; }
+body.lang-km .site-tour-kicker { letter-spacing: 0; text-transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .site-tour-ring { transition: none; }
 }

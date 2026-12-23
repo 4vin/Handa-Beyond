@@ -14,7 +14,7 @@
     });
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', dark ? '#243140' : '#1f4e79');
-    const logoSrc = (dark ? 'logo-dark.png' : 'logo.png') + '?v=handa-beyond-81';
+    const logoSrc = (dark ? 'logo-dark.png' : 'logo.png') + '?v=handa-beyond-82';
     const landingLogo = document.getElementById('landing-brand-logo');
     if (landingLogo) {
       landingLogo.onerror = function () { this.onerror = null; this.src = 'logo.png'; };
@@ -26,7 +26,7 @@
       sidebarLogo.src = logoSrc;
     }
     const favicon = document.querySelector('link[rel="icon"]');
-    if (favicon) favicon.href = 'logo-mark.png?v=handa-beyond-81';
+    if (favicon) favicon.href = 'logo-mark.png?v=handa-beyond-82';
   }
   window.toggleHubTheme = function () {
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';

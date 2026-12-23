@@ -1,8 +1,8 @@
 
   (() => {
     // Exact matches preserve the English, and translations remain available offline.
-    const khmer = {"Health Promotion":"ការលើកកម្ពស់សុខភាព","English":"ភាសាអង់គ្លេស","Mathematics":"គណិតវិទ្យា","Words, sentences and grammar":"ពាក្យ ប្រយោគ និងវេយ្យាករណ៍","Numbers and calculation":"លេខ និងការគណនា",
-"Choose a subject to revise.":"ជ្រើសរើសមុខវិជ្ជាដើម្បីចាប់ផ្តើមរំលឹកមេរៀន។","Explore computers and online safety":"ស្វែងយល់អំពីកុំព្យូទ័រ និងសុវត្ថិភាពតាមអ៊ីនធឺណិត","Practise healthy everyday habits":"អនុវត្តទម្លាប់ល្អប្រចាំថ្ងៃ","Learn about respect and safety":"រៀនអំពីការគោរព និងសុវត្ថិភាព","Explore safer journeys":"ស្វែងយល់អំពីការធ្វើដំណើរប្រកបដោយសុវត្ថិភាព","🎡 Spin the Wheel":"🎡 បង្វិលកង់","🎡 Class Wheel":"🎡 កង់ជ្រើសរើសសិស្ស","Pick the next student to take a turn.":"ជ្រើសរើសសិស្សបន្ទាប់ដើម្បីចូលរួម។","Spin the wheel":"បង្វិលកង់","New round":"ជុំថ្មី","Student names":"ឈ្មោះសិស្ស","Add one name per line.":"សរសេរឈ្មោះមួយក្នុងមួយបន្ទាត់។","Save names":"រក្សាទុកឈ្មោះ","Names are cleared when the wheel is closed or a new round starts.":"ឈ្មោះនឹងត្រូវលុបនៅពេលបិទកង់ ឬចាប់ផ្តើមជុំថ្មី។","Ready to spin!":"រួចរាល់ដើម្បីបង្វិល!","Spinning…":"កំពុងបង្វិល…","Sounds On":"បើកសំឡេង","Muted":"បិទសំឡេង","☰ Menu":"☰ ម៉ឺនុយ","⌂   Back to home":"⌂ ត្រឡប់ទៅដើម","Choose a topic and revise together!":"ជ្រើសរើសប្រធានបទ ហើយរំលឹកមេរៀនជាមួយគ្នា!","Review with flashcards, matching, fill in the blank and a quiz.":"រំលឹកមេរៀនដោយប្រើកាត ផ្គូផ្គង បំពេញចន្លោះ និងសំណួរ។",
+    const khmer = {"Health Promotion":"ការលើកកម្ពស់សុខភាព","English":"ភាសាអង់គ្លេស","Khmer":"ភាសាខ្មែរ","Mathematics":"គណិតវិទ្យា","Words, sentences and grammar":"ពាក្យ ប្រយោគ និងវេយ្យាករណ៍","Numbers and calculation":"លេខ និងការគណនា",
+"Choose a subject to revise.":"ជ្រើសរើសមុខវិជ្ជាដើម្បីចាប់ផ្តើមរំលឹកមេរៀន។","Student Revision Hub":"មជ្ឈមណ្ឌលរំលឹកមេរៀនសិស្ស","Revision Hub":"មជ្ឈមណ្ឌលរំលឹកមេរៀន","Handa Academy":"សាលា Handa","Handa Beyond":"Handa Beyond","Home":"ទំព័រដើម","Modules":"មុខវិជ្ជា","Class Wheel":"កង់ជ្រើសរើសសិស្ស","World Globe":"ផែនដីពិភពលោក","Guide":"ការណែនាំ","Help":"ជំនួយ","Classroom tools":"ឧបករណ៍ក្នុងថ្នាក់","Create new module":"បង្កើតមុខវិជ្ជាថ្មី","Create a new module":"បង្កើតមុខវិជ្ជាថ្មី","Core subjects":"មុខវិជ្ជាស្នូល","Electives":"មុខវិជ្ជាជ្រើសរើស","Level":"កម្រិត","Download all":"ទាញយកទាំងអស់","Upload module":"បញ្ចូលមុខវិជ្ជាពីឯកសារ","Choose a module from the sidebar to begin.":"ជ្រើសរើសមុខវិជ្ជាពីរបារចំហៀងដើម្បីចាប់ផ្តើម។","Classroom revision":"រំលឹកមេរៀនក្នុងថ្នាក់","Choose a module to begin":"ជ្រើសរើសមុខវិជ្ជាដើម្បីចាប់ផ្តើម","For students":"សម្រាប់សិស្ស","For teachers":"សម្រាប់គ្រូ","Your module":"មុខវិជ្ជារបស់អ្នក","Start Revising":"ចាប់ផ្តើមរំលឹកមេរៀន","Teacher":"គ្រូ","Student":"សិស្ស","Class list":"បញ្ជីឈ្មោះសិស្ស","Progress":"វឌ្ឍនភាព","Whole class":"ថ្នាក់ទាំងមូល","Working:":"កំពុងធ្វើការ៖","Assign":"ដាក់កិច្ចការ","Today’s work":"កិច្ចការថ្ងៃនេះ","Remove":"ដកចេញ","Save class list":"រក្សាទុកបញ្ជីឈ្មោះសិស្ស","Who is working now?":"ឥឡូវនេះអ្នកណាកំពុងធ្វើការ?","Explore computers and online safety":"ស្វែងយល់អំពីកុំព្យូទ័រ និងសុវត្ថិភាពតាមអ៊ីនធឺណិត","Practise healthy everyday habits":"អនុវត្តទម្លាប់ល្អប្រចាំថ្ងៃ","Learn about respect and safety":"រៀនអំពីការគោរព និងសុវត្ថិភាព","Explore safer journeys":"ស្វែងយល់អំពីការធ្វើដំណើរប្រកបដោយសុវត្ថិភាព","🎡 Spin the Wheel":"🎡 បង្វិលកង់","🎡 Class Wheel":"🎡 កង់ជ្រើសរើសសិស្ស","Pick the next student to take a turn.":"ជ្រើសរើសសិស្សបន្ទាប់ដើម្បីចូលរួម។","Spin the wheel":"បង្វិលកង់","New round":"ជុំថ្មី","Student names":"ឈ្មោះសិស្ស","Add one name per line.":"សរសេរឈ្មោះមួយក្នុងមួយបន្ទាត់។","Save names":"រក្សាទុកឈ្មោះ","Names are cleared when the wheel is closed or a new round starts.":"ឈ្មោះនឹងត្រូវលុបនៅពេលបិទកង់ ឬចាប់ផ្តើមជុំថ្មី។","Ready to spin!":"រួចរាល់ដើម្បីបង្វិល!","Spinning…":"កំពុងបង្វិល…","Sounds On":"បើកសំឡេង","Muted":"បិទសំឡេង","☰ Menu":"☰ ម៉ឺនុយ","⌂   Back to home":"⌂ ត្រឡប់ទៅដើម","Choose a topic and revise together!":"ជ្រើសរើសប្រធានបទ ហើយរំលឹកមេរៀនជាមួយគ្នា!","Review with flashcards, matching, fill in the blank and a quiz.":"រំលឹកមេរៀនដោយប្រើកាត ផ្គូផ្គង បំពេញចន្លោះ និងសំណួរ។",
       "What should you do before crossing a road?":"តើអ្នកគួរធ្វើអ្វីមុនឆ្លងផ្លូវ?",
       "Stop, look both ways and listen":"ឈប់ មើលទាំងសងខាង និងស្តាប់",
       "Run without looking":"រត់ដោយមិនមើល",
@@ -344,7 +344,7 @@
     function addKhmer(node) {
       if (node.nodeType !== Node.TEXT_NODE || !node.parentElement) return;
       const parent = node.parentElement;
-      if (parent.closest('#landing-screen, .hub-letter-body, script, style, textarea, input, svg, .km-translation, .en-original, .language-control, [contenteditable="true"]')) return;
+      if (parent.closest('#landing-screen, .hub-letter-body, script, style, textarea, input, select, option, svg, .km-translation, .en-original, .language-control, [contenteditable="true"]')) return;
       const original = node.nodeValue.trim();
       const key = original.replace(/^[“”"']+|[“”"']+$/g, '');
       const translated = khmer[original] || khmer[key];
@@ -353,22 +353,24 @@
       const parentNode=node.parentNode; const enSpan=document.createElement('span'); enSpan.className='en-original'; parentNode.insertBefore(enSpan,node); enSpan.appendChild(node); const span=document.createElement('span'); span.className='km-translation'; span.lang='km'; span.textContent=translated; parentNode.insertBefore(span,enSpan.nextSibling);
     }
     function scan(root){if(root.nodeType===Node.TEXT_NODE){addKhmer(root);return;} if(root.nodeType!==Node.ELEMENT_NODE&&root.nodeType!==Node.DOCUMENT_NODE)return; if(root.nodeType===Node.ELEMENT_NODE&&root.matches('.km-translation,.en-original,.language-control,#landing-screen'))return; const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT); const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);nodes.forEach(addKhmer);}
-    let selectedLanguage='en'; try { const stored=localStorage.getItem('discovery_language'); selectedLanguage=['en','km','both'].includes(stored)?stored:'en'; } catch(e) {}
+    let selectedLanguage='en'; try { const stored=localStorage.getItem('discovery_language'); selectedLanguage=stored==='km'?'km':'en'; } catch(e) {}
     window.setHubLanguage=function(value){
-      selectedLanguage=String(value)==='1'?'km':String(value)==='2'?'both':'en';
+      selectedLanguage=String(value)==='1'?'km':'en';
       document.body.classList.toggle('lang-km',selectedLanguage==='km');
       document.body.classList.toggle('lang-en',selectedLanguage==='en');
-      document.body.classList.toggle('lang-both',selectedLanguage==='both');
-      [['language-en','en'],['language-km','km'],['language-both','both']].forEach(([id,language])=>{const button=document.getElementById(id);if(button)button.setAttribute('aria-pressed',String(selectedLanguage===language));});
+      document.body.classList.remove('lang-both');
+      [['language-en','en'],['language-km','km'],['landing-language-en','en'],['landing-language-km','km']].forEach(([id,language])=>{const button=document.getElementById(id);if(button)button.setAttribute('aria-pressed',String(selectedLanguage===language));});
       try{localStorage.setItem('discovery_language',selectedLanguage);}catch(e){}
       if(window.refreshSubjectMenu)window.refreshSubjectMenu();
       if(window.refreshLessonLanguage)window.refreshLessonLanguage();
       const a=document.getElementById('kiri-text-en'),b=document.getElementById('kiri-text-sub'),names=document.getElementById('wheel-names');
-      if(a)a.textContent=selectedLanguage==='both'?'Choose a topic and revise together! / ជ្រើសរើសប្រធានបទ ហើយរំលឹកមេរៀនជាមួយគ្នា!':selectedLanguage==='km'?'ជ្រើសរើសប្រធានបទ ហើយរំលឹកមេរៀនជាមួយគ្នា!':'Choose a topic and revise together!';
-      if(b)b.textContent=selectedLanguage==='both'?'Review with flashcards, matching, fill in the blank and a quiz. / រំលឹកមេរៀនដោយប្រើកាត ផ្គូផ្គង បំពេញចន្លោះ និងសំណួរ។':selectedLanguage==='km'?'រំលឹកមេរៀនដោយប្រើកាត ផ្គូផ្គង បំពេញចន្លោះ និងសំណួរ។':'Review with flashcards, matching, fill in the blank and a quiz.';
-      if(names)names.placeholder=selectedLanguage==='both'?'Add student names here / បញ្ចូលឈ្មោះសិស្សនៅទីនេះ':selectedLanguage==='km'?'បញ្ចូលឈ្មោះសិស្សនៅទីនេះ':'Add student names here';
+      if(a)a.textContent=selectedLanguage==='km'?'ជ្រើសរើសប្រធានបទ ហើយរំលឹកមេរៀនជាមួយគ្នា!':'Choose a topic and revise together!';
+      if(b)b.textContent=selectedLanguage==='km'?'រំលឹកមេរៀនដោយប្រើកាត ផ្គូផ្គង បំពេញចន្លោះ និងសំណួរ។':'Review with flashcards, matching, fill in the blank and a quiz.';
+      if(names)names.placeholder=selectedLanguage==='km'?'បញ្ចូលឈ្មោះសិស្សនៅទីនេះ':'Add student names here';
+      if(typeof window.haloRefreshLanguage==='function')window.haloRefreshLanguage();
+      if(typeof window.syncSidebarControls==='function')window.syncSidebarControls();
     };
-    window.setHubLanguage(selectedLanguage==='km'?'1':selectedLanguage==='both'?'2':'0');
+    window.setHubLanguage(selectedLanguage==='km'?'1':'0');
     scan(document.body);
     if(typeof MutationObserver!=='undefined')new MutationObserver(records=>records.forEach(record=>{if(record.type==='characterData'){record.target.__hasKhmer=false;const next=record.target.nextSibling;if(next&&next.nodeType===Node.ELEMENT_NODE&&next.classList.contains('km-translation'))next.remove();addKhmer(record.target);}else record.addedNodes.forEach(scan);})).observe(document.body,{subtree:true,childList:true,characterData:true});
   })();

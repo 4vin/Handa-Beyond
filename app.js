@@ -18,7 +18,7 @@
 
       function getDefaultState() {
         return {
-          activeSection: 'tech',
+          activeSection: '',
           currentLevel: 1,
           completedByLevel: { 1: [], 2: [], 3: [] },
           completedHygieneByLevel: { 1: [], 2: [], 3: [] },
@@ -44,9 +44,9 @@
           const raw = localStorage.getItem(STORAGE_KEY) || memoryFallbackStorage;
           if (!raw) return getDefaultState();
           const parsed = Object.assign(getDefaultState(), JSON.parse(raw));
-          if (!['tech', 'hygiene', 'boundaries', 'road', 'english', 'maths'].includes(parsed.activeSection)) parsed.activeSection = 'tech';
+          if (!['tech', 'hygiene', 'english', 'khmer', 'maths', 'demo', 'quiz', ''].includes(parsed.activeSection) && !String(parsed.activeSection||'').startsWith('custom_subject_')) parsed.activeSection = '';
           if (['boundaries','road'].includes(parsed.activeSection)) parsed.activeSection='hygiene';
-          parsed.currentLevel = ['tech','hygiene'].includes(parsed.activeSection) ? 1 : normalizeLvl(parsed.currentLevel);
+          parsed.currentLevel = 1;
           [1, 2, 3].forEach(k => {
             if (!Array.isArray(parsed.completedByLevel[k])) parsed.completedByLevel[k] = [];
             if (!Array.isArray(parsed.completedHygieneByLevel[k])) parsed.completedHygieneByLevel[k] = [];
@@ -97,6 +97,7 @@
       }
 
       function playSound(type) {
+        return;
         if (!state.soundOn) return;
         const ctx = getAudioContext();
         if (!ctx) return;
@@ -159,8 +160,8 @@
       function setKiriMessage(mainMsg, subMsg = '', animateCheer = false) {
         const enEl = document.getElementById('kiri-text-en');
         const subEl = document.getElementById('kiri-text-sub');
-        if (enEl) enEl.textContent = document.body.classList.contains('lang-both') ? 'Choose a topic and revise together! / ជ្រើសរើសប្រធានបទ ហើយរំលឹកមេរៀនជាមួយគ្នា!' : document.body.classList.contains('lang-km') ? 'ជ្រើសរើសប្រធានបទ ហើយរំលឹកមេរៀនជាមួយគ្នា!' : 'Choose a topic and revise together!';
-        if (subEl) subEl.textContent = document.body.classList.contains('lang-both') ? 'Review with flashcards, matching, fill in the blank and a quiz. / រំលឹកមេរៀនដោយប្រើកាត ផ្គូផ្គង បំពេញចន្លោះ និងសំណួរ។' : document.body.classList.contains('lang-km') ? 'រំលឹកមេរៀនដោយប្រើកាត ផ្គូផ្គង បំពេញចន្លោះ និងសំណួរ។' : 'Review with flashcards, matching, fill in the blank and a quiz.';
+        if (enEl) enEl.textContent = document.body.classList.contains('lang-km') ? (mainMsg && /[\u1780-\u17FF]/.test(mainMsg) ? mainMsg : 'ជ្រើសរើសប្រធានបទ ហើយរំលឹកមេរៀនជាមួយគ្នា!') : (mainMsg || 'Choose a topic and revise together!');
+        if (subEl) subEl.textContent = document.body.classList.contains('lang-km') ? (subMsg && /[\u1780-\u17FF]/.test(subMsg) ? subMsg : 'រំលឹកមេរៀនដោយប្រើកាត ផ្គូផ្គង បំពេញចន្លោះ និងសំណួរ។') : (subMsg || 'Review with flashcards, matching, fill in the blank and a quiz.');
 
         if (animateCheer) {
           const box = document.getElementById('kiri-avatar-box');
@@ -247,39 +248,125 @@
         const cards = getCurrentCards();
         const eggText = document.getElementById('egg-counter-text');
         if (eggText) eggText.textContent = `${getCompleted().length} / ${cards.length}`;
-        const icon = document.getElementById('sound-toggle-icon');
-        if (icon) icon.textContent = state.soundOn ? '🔊' : '🔇';
-        const lbl = document.getElementById('sound-toggle-label');
-        if (lbl) lbl.textContent = state.soundOn ? 'Sounds On' : 'Muted';
+        const title = document.getElementById('workspace-bar-title');
+        if (title) {
+          const pageTitles = {class:['Class list','បញ្ជីឈ្មោះសិស្ស'], progress:['Progress','វឌ្ឍនភាព'], guide:['Guide','ការណែនាំ'], letter:['A note from the creator','សារពីអ្នកបង្កើត'], wheel:['Class Wheel','កង់ជ្រើសរើសសិស្ស'], globe:['World Globe','ផែនដីពិភពលោក'], create:['Create a new module','បង្កើតមុខវិជ្ជាថ្មី'], quiz:['Quiz','សំណួរ']};
+          title.textContent = pageTitles[state.activeModule]
+            ? T(pageTitles[state.activeModule][0], pageTitles[state.activeModule][1])
+            : state.activeModule==='quiz'||state.activeModule==='quiz_lesson'||state.activeModule==='edit_practice'
+            ? T('Quiz','សំណួរ')
+            : state.activeSection && SEC[state.activeSection]
+              ? T(SEC[state.activeSection][0], SEC[state.activeSection][1])
+              : T('Handa Beyond', 'Handa Beyond');
+        }
+        syncSidebarSelection();
+      }
 
-        [1, 2, 3].forEach(n => {
-          const hBtn = document.getElementById(`hdr-lvl-${n}`);
-          if (hBtn) {
-            hBtn.style.display = hasLevels(state.activeSection) ? '' : 'none';
-            const activeColors = n === 1 ? 'bg-emerald-600 text-white' : n === 2 ? 'bg-sky-600 text-white' : 'bg-amber-600 text-white';
-            hBtn.className = n === lvl
-              ? `min-h-[46px] px-4 py-2.5 rounded-xl font-title font-bold text-xs sm:text-sm transition-colors ${activeColors} text-center cursor-pointer`
-              : 'min-h-[46px] px-4 py-2.5 rounded-xl font-title font-bold text-xs sm:text-sm transition-colors text-slate-700 hover:bg-white text-center cursor-pointer';
-          }
+      function syncSidebarSelection() {
+        document.querySelectorAll('.module-menu-list [data-section]').forEach(el => {
+          el.setAttribute('aria-current', String(el.getAttribute('data-section') === state.activeSection));
         });
+      }
+
+      function isMobileNav() {
+        return window.matchMedia('(max-width: 980px)').matches;
+      }
+
+      const SIDEBAR_COLLAPSE_KEY = 'handa_sidebar_collapsed';
+
+      function sidebarIsShown() {
+        if (isMobileNav()) return document.body.classList.contains('sidebar-open');
+        return !document.body.classList.contains('sidebar-collapsed');
+      }
+
+      function readSidebarCollapsed() {
+        try { return localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === '1'; } catch (error) { return false; }
+      }
+
+      function saveSidebarCollapsed(collapsed) {
+        try { localStorage.setItem(SIDEBAR_COLLAPSE_KEY, collapsed ? '1' : '0'); } catch (error) {}
+      }
+
+      function syncSidebarControls() {
+        const shown = sidebarIsShown();
+        const mobile = isMobileNav();
+        const hideArrow = document.getElementById('sidebar-arrow-hide');
+        const showArrow = document.getElementById('sidebar-arrow-show');
+        const sidebar = document.getElementById('hub-sidebar');
+        const backdrop = document.getElementById('sidebar-backdrop');
+        if (hideArrow) {
+          hideArrow.hidden = !shown;
+          hideArrow.setAttribute('aria-expanded', String(shown));
+          hideArrow.setAttribute('aria-label', T('Hide sidebar', 'លាក់របារចំហៀង'));
+          hideArrow.title = T('Hide sidebar', 'លាក់របារចំហៀង');
+        }
+        if (showArrow) {
+          showArrow.hidden = shown;
+          showArrow.setAttribute('aria-expanded', String(shown));
+          showArrow.setAttribute('aria-label', T('Show sidebar', 'បង្ហាញរបារចំហៀង'));
+          showArrow.title = T('Show sidebar', 'បង្ហាញរបារចំហៀង');
+        }
+        if (sidebar) sidebar.setAttribute('aria-hidden', shown ? 'false' : 'true');
+        if (backdrop) backdrop.hidden = !(mobile && shown);
+      }
+
+      function setSidebarOpen(open) {
+        document.body.classList.toggle('sidebar-open', open);
+        syncSidebarControls();
+      }
+
+      function setSidebarCollapsed(collapsed, persist) {
+        document.body.classList.toggle('sidebar-collapsed', collapsed);
+        document.documentElement.classList.toggle('sidebar-collapsed-pref', collapsed);
+        if (persist) saveSidebarCollapsed(collapsed);
+        syncSidebarControls();
+      }
+
+      function hideSidebar() {
+        if (isMobileNav()) setSidebarOpen(false);
+        else setSidebarCollapsed(true, true);
+      }
+
+      function showSidebar() {
+        if (isMobileNav()) setSidebarOpen(true);
+        else setSidebarCollapsed(false, true);
+      }
+
+      function toggleSidebar() {
+        if (sidebarIsShown()) hideSidebar();
+        else showSidebar();
+      }
+
+      function closeSidebar() {
+        if (isMobileNav()) setSidebarOpen(false);
+      }
+
+      function applySidebarPreference() {
+        if (isMobileNav()) {
+          document.body.classList.remove('sidebar-collapsed');
+          setSidebarOpen(false);
+          return;
+        }
+        document.body.classList.remove('sidebar-open');
+        setSidebarCollapsed(readSidebarCollapsed(), false);
       }
 
       function selectSection(sec) {
         undoableTopics.clear();
         playSound('pop');
-        state.activeSection = ['boundaries','road'].includes(sec) ? 'hygiene' : (Object.prototype.hasOwnProperty.call(SEC,sec) ? sec : 'tech');
+        state.activeSection = ['boundaries','road'].includes(sec) ? 'hygiene' : (Object.prototype.hasOwnProperty.call(SEC,sec) ? sec : '');
         state.currentLevel=1;
-        document.getElementById('kiri-banner')?.classList.remove('hidden');
+        subjectFormat='';
+        document.getElementById('kiri-banner')?.classList.add('hidden');
         state.activeModule = 'map';
         resetAllLabStates();
         saveState();
         updateHeaderUI();
         renderActiveStage();
-        const lvl = normalizeLvl(state.currentLevel);
-        const titles = { english:'English', maths:'Mathematics', tech: 'Digital Tech', hygiene: 'Health & Hygiene', boundaries: 'Personal Boundaries', road: 'Road Safety' };
+        const sectionTitle = state.activeSection && SEC[state.activeSection] ? T(SEC[state.activeSection][0], SEC[state.activeSection][1]) : T('Handa Beyond', 'Handa Beyond');
         setKiriMessage(
-          `${titles[state.activeSection]} — Level ${lvl}!`,
-          'Choose a topic to teach with flashcards, matching and typing.',
+          sectionTitle,
+          T('Choose a topic and practise together.', 'ជ្រើសរើសប្រធានបទ ហើយអនុវត្តជាមួយគ្នា។'),
           true
         );
       }
@@ -294,6 +381,7 @@
         saveState();
         updateHeaderUI();
         if (inWorkspace) {
+          refreshSubjectMenu();
           renderActiveStage();
           setKiriMessage(
             `Switched to Level ${cleanLvl}!`,
@@ -328,31 +416,241 @@
         return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       }
 
-      async function startLab() {
-        getAudioContext();
-        playSound('success');
-        const startButton=document.querySelector('#landing-screen button[onclick="startLab()"]');
-        if(startButton)startButton.disabled=true;
-        await lessonStorageReady;
-        if(startButton)startButton.disabled=false;
+      const MAP_SPLASH = 'cambodia-map.svg';
+      const MAP_HOME = 'cambodia-map-home.svg';
+      const MAP_VIEW = { w: 655, h: 601 };
+      const BATTAMBANG_BOX = { x: 1.641, y: 153.65, w: 191.78, h: 139.51 };
+      const MAP_MOTION_MS = 1560;
+      let startTransitionBusy = false;
+      let overlayBase = { w: 1, h: 1 };
+      function waitMs(ms){ return new Promise(resolve => setTimeout(resolve, ms)); }
+      function nextFrame(){ return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); }
+      function prefersReducedMotion(){ return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+      function battambangCenter(){ return { x: BATTAMBANG_BOX.x + BATTAMBANG_BOX.w / 2, y: BATTAMBANG_BOX.y + BATTAMBANG_BOX.h / 2 }; }
+      function mapBoxForProvince(view, fill){
+        const center = battambangCenter();
+        const scale = Math.min((view.width * fill) / BATTAMBANG_BOX.w, (view.height * fill) / BATTAMBANG_BOX.h);
+        const width = MAP_VIEW.w * scale;
+        const height = MAP_VIEW.h * scale;
+        return { left: view.left + view.width / 2 - center.x * scale, top: view.top + view.height / 2 - center.y * scale, width, height };
+      }
+      function rectBox(rect){
+        return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+      }
+      function viewportBox(){
+        return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      }
+      function setMapBox(img, box){
+        img.style.left = box.left + 'px';
+        img.style.top = box.top + 'px';
+        img.style.width = box.width + 'px';
+        img.style.height = box.height + 'px';
+      }
+      function placeOverlayMap(img, box, opacity){
+        if(!img) return;
+        if(!overlayBase.w) overlayBase = { w: box.width, h: box.height };
+        img.style.width = overlayBase.w + 'px';
+        img.style.height = overlayBase.h + 'px';
+        const scale = box.width / overlayBase.w;
+        img.style.transform = 'translate(' + box.left + 'px, ' + box.top + 'px) scale(' + scale + ')';
+        if(opacity != null) img.style.opacity = String(opacity);
+      }
+      function placeOverlayPair(box, splashOpacity, homeOpacity){
+        const overlay = document.getElementById('start-transition');
+        placeOverlayMap(overlay?.querySelector('.start-transition-map'), box, splashOpacity);
+        placeOverlayMap(overlay?.querySelector('.start-transition-home'), box, homeOpacity);
+      }
+      function animateOverlayPair(box, splashOpacity, homeOpacity){
+        const overlay = document.getElementById('start-transition');
+        const splash = overlay?.querySelector('.start-transition-map');
+        const home = overlay?.querySelector('.start-transition-home');
+        return Promise.all([
+          splash ? animateOverlayMap(splash, box, splashOpacity) : Promise.resolve(),
+          home ? animateOverlayMap(home, box, homeOpacity) : Promise.resolve()
+        ]);
+      }
+      function animateOverlayMap(img, box, opacity){
+        return new Promise(resolve => {
+          let done = false;
+          const finish = () => {
+            if(done) return;
+            done = true;
+            img.removeEventListener('transitionend', onEnd);
+            resolve();
+          };
+          const onEnd = event => {
+            if(event.target === img && event.propertyName === 'transform') finish();
+          };
+          img.addEventListener('transitionend', onEnd);
+          placeOverlayMap(img, box, opacity);
+          setTimeout(finish, MAP_MOTION_MS + 80);
+        });
+      }
+      function mapOpacity(img){
+        const value = Number(getComputedStyle(img).opacity);
+        return Number.isFinite(value) ? value : 1;
+      }
+      function loadMap(img, src){
+        const current = (img.getAttribute('src') || '').split('?')[0];
+        if(current === src && img.complete && img.naturalWidth) return Promise.resolve();
+        return new Promise(resolve => {
+          const done = () => {
+            img.removeEventListener('load', done);
+            img.removeEventListener('error', done);
+            resolve();
+          };
+          img.addEventListener('load', done);
+          img.addEventListener('error', done);
+          img.src = src;
+        });
+      }
+      function placeHomeMap(){
+        const stage = document.querySelector('.hub-stage');
+        const img = document.querySelector('.welcome-map');
+        if(!stage || !img || stage.dataset.haloView !== 'welcome') return;
+        const view = stage.getBoundingClientRect();
+        const host = img.parentElement.getBoundingClientRect();
+        const box = mapBoxForProvince(view, 0.86);
+        img.style.left = (box.left - host.left) + 'px';
+        img.style.top = (box.top - host.top) + 'px';
+        img.style.width = box.width + 'px';
+        img.style.height = box.height + 'px';
+      }
+      function showHubHome(){
         document.getElementById('landing-screen')?.classList.add('hidden');
         document.getElementById('lab-workspace')?.classList.remove('hidden');
         state.activeSection = '';
         state.activeModule = 'await_subject';
         document.getElementById('kiri-banner')?.classList.add('hidden');
         const stage = document.getElementById('active-stage');
-        if (stage) stage.innerHTML = '';
+        if (stage) { stage.innerHTML = ''; stage.dataset.haloView = 'welcome'; }
         updateHeaderUI();
-        setTimeout(() => {
-          const menu = document.getElementById('module-menu-panel');
-          if (menu && menu.hidden) toggleModuleMenu();
-          document.getElementById('module-modal-title')?.focus();
-        }, 0);
+        refreshSubjectMenu();
+        renderWelcomeQuote();
+        placeHomeMap();
+        if(typeof window.haloSync==='function')window.haloSync();
+        if (isMobileNav()) setSidebarOpen(false);
         setKiriMessage(
-          'Welcome, friend! My name is HALO. Choose a module, level and activity!',
-          'Choose a topic, then teach with flashcards, matching and typing.',
+          'Welcome. Open the Guide to see how Handa Beyond works.',
+          'English and Mathematics start blank. Digital Tech and Health Promotion each include one saved lesson.',
           true
         );
+      }
+      function clearStartTransition(){
+        const overlay = document.getElementById('start-transition');
+        const landing = document.getElementById('landing-screen');
+        landing?.classList.remove('is-leaving', 'is-returning');
+        document.querySelector('.hub-stage')?.classList.remove('map-pending', 'home-pending');
+        if(overlay){
+          overlay.hidden = true;
+          overlay.classList.remove('is-animating', 'is-clear', 'is-releasing');
+          overlay.style.opacity = '';
+        }
+      }
+      function showLandingScreen(){
+        const landing = document.getElementById('landing-screen');
+        document.getElementById('lab-workspace')?.classList.add('hidden');
+        landing?.classList.remove('hidden');
+        landing?.scrollIntoView({block:'start'});
+        if(typeof window.haloSync==='function')window.haloSync();
+      }
+      async function runStartTransition(storageReady){
+        const landing = document.getElementById('landing-screen');
+        const landingMap = landing?.querySelector('.landing-map');
+        const overlay = document.getElementById('start-transition');
+        const overlayMap = overlay?.querySelector('.start-transition-map');
+        const overlayHome = overlay?.querySelector('.start-transition-home');
+        if(!landing || !landingMap || !overlay || !overlayMap || !overlayHome || prefersReducedMotion()){
+          await storageReady;
+          showHubHome();
+          return;
+        }
+        const startBox = rectBox(landingMap.getBoundingClientRect());
+        overlayBase = { w: startBox.width, h: startBox.height };
+        overlay.hidden = false;
+        overlay.classList.remove('is-animating', 'is-clear', 'is-releasing');
+        await Promise.all([loadMap(overlayMap, MAP_SPLASH), loadMap(overlayHome, MAP_HOME), storageReady]);
+        overlayMap.style.transition = 'none';
+        overlayHome.style.transition = 'none';
+        placeOverlayPair(startBox, mapOpacity(landingMap), 0);
+        landingMap.style.visibility = 'hidden';
+        landing.classList.add('is-leaving');
+        showHubHome();
+        const stage = document.querySelector('.hub-stage');
+        stage?.classList.add('map-pending', 'home-pending');
+        placeHomeMap();
+        const homeMap = document.querySelector('.welcome-map');
+        const homeBox = homeMap ? rectBox(homeMap.getBoundingClientRect()) : mapBoxForProvince(viewportBox(), 0.86);
+        await nextFrame();
+        overlayMap.style.transition = '';
+        overlayHome.style.transition = '';
+        overlay.classList.add('is-animating', 'is-clear');
+        await animateOverlayPair(homeBox, 0, homeMap ? mapOpacity(homeMap) : 0.82);
+        stage?.classList.remove('home-pending');
+        await waitMs(280);
+        stage?.classList.remove('map-pending');
+        overlay.classList.add('is-releasing');
+        await waitMs(480);
+        clearStartTransition();
+        landingMap.style.visibility = '';
+      }
+      async function runLandingTransition(){
+        const landing = document.getElementById('landing-screen');
+        const landingMap = landing?.querySelector('.landing-map');
+        const overlay = document.getElementById('start-transition');
+        const overlayMap = overlay?.querySelector('.start-transition-map');
+        const overlayHome = overlay?.querySelector('.start-transition-home');
+        const homeMap = document.querySelector('.welcome-map');
+        const stage = document.querySelector('.hub-stage');
+        if(!landing || !landingMap || !overlay || !overlayMap || !overlayHome || !homeMap || !stage || prefersReducedMotion()){
+          clearStartTransition();
+          landingMap?.style.removeProperty('visibility');
+          showLandingScreen();
+          return;
+        }
+        const homeBox = rectBox(homeMap.getBoundingClientRect());
+        overlayBase = { w: homeBox.width, h: homeBox.height };
+        overlay.hidden = false;
+        overlay.classList.remove('is-animating', 'is-releasing');
+        overlay.classList.add('is-clear');
+        await Promise.all([loadMap(overlayMap, MAP_SPLASH), loadMap(overlayHome, MAP_HOME)]);
+        overlayMap.style.transition = 'none';
+        overlayHome.style.transition = 'none';
+        placeOverlayPair(homeBox, 0, mapOpacity(homeMap));
+        stage.classList.add('map-pending', 'home-pending');
+        await waitMs(220);
+        landing.classList.add('is-returning');
+        landingMap.style.visibility = 'hidden';
+        showLandingScreen();
+        const splashBox = rectBox(landingMap.getBoundingClientRect());
+        await nextFrame();
+        overlayMap.style.transition = '';
+        overlayHome.style.transition = '';
+        overlay.classList.add('is-animating');
+        await animateOverlayPair(splashBox, mapOpacity(landingMap), 0);
+        landingMap.style.visibility = '';
+        landing.classList.remove('is-returning');
+        await waitMs(260);
+        overlay.classList.add('is-releasing');
+        await waitMs(480);
+        clearStartTransition();
+      }
+      async function startLab() {
+        if(startTransitionBusy) return;
+        startTransitionBusy = true;
+        getAudioContext();
+        playSound('success');
+        const startButton=document.querySelector('#landing-screen button[onclick="startLab()"]');
+        if(startButton)startButton.disabled=true;
+        try {
+          await runStartTransition(lessonStorageReady);
+          setTimeout(() => {
+            document.querySelector('.module-menu-list [data-section]')?.focus();
+          }, 0);
+        } finally {
+          startTransitionBusy = false;
+          if(startButton)startButton.disabled=false;
+        }
       }
 
       function goHome() {
@@ -496,7 +794,7 @@
 
       function getCurrentCards() {
         const lvl = normalizeLvl(state.currentLevel);
-        if (state.activeSection === 'english' || state.activeSection === 'maths' || state.activeSection.startsWith('custom_subject_')) return [];
+        if (state.activeSection === 'english' || state.activeSection === 'khmer' || state.activeSection === 'maths' || state.activeSection.startsWith('custom_subject_')) return [];
         if (state.activeSection === 'hygiene') return HYGIENE_CARDS_BY_LEVEL[lvl];
         if (state.activeSection === 'road') return ROAD_CARDS_BY_LEVEL[lvl];
         if (state.activeSection === 'boundaries') return BOUNDARIES_CARDS_BY_LEVEL[lvl];
@@ -4473,24 +4771,86 @@
       const LEVEL_BASE_INDEX={"parts":{"2":[0,1,2,3,4],"3":[5,6,7,8,9]},"mouse":{"2":[0,1,2,3,4],"3":[5,6,7,8,9]},"printer":{"2":[0,1,2,3,4],"3":[5,6,7,8,9]},"safety":{"2":[0,2,3,4,5],"3":[5,6,7,8,9]},"keyboard":{"2":[0,1,2,3,4],"3":[5,6,7,8,9]},"h_wash":{"2":[0,1,2,3,4],"3":[5,6,7,8,9]},"h_teeth":{"2":[0,1,2,3,4],"3":[5,6,7,8,9]},"h_cough":{"2":[0,1,2,3,4],"3":[5,6,7,8,9]},"h_fuel":{"2":[1,3,4,5,6],"3":[5,6,7,8,9]},"h_mosquito":{"2":[0,1,2,3,5],"3":[5,6,7,8,9]},"h_sun":{"2":[0,1,2,3,4],"3":[0,5,7,8,9]},"b_bubble":{"2":[0,1,2,3,4],"3":[5,6,7,8,9]},"b_consent":{"2":[0,1,2,4,5],"3":[5,6,7,8,9]},"b_redflags":{"2":[1,2,3,4,5],"3":[0,5,6,7,8]},"b_helpers":{"2":[0,1,2,3,4],"3":[5,6,7,8,9]},"b_touch":{"2":[0,1,2,3,4],"3":[0,1,5,7,9]},"r_cross":{"2":[0,1,2,3,4],"3":[5,6,7,8,9]},"r_helmet":{"2":[0,1,2,3,4],"3":[5,6,7,8,9]},"r_signs":{"2":[1,3,4,5,8],"3":[5,6,7,8,9]}};
       Object.assign(LESSONS,{"care_daily":{"en":"Handwashing, Hygiene and Manners","kh":"ការលាងដៃ អនាម័យ និងសុជីវធម៌","pairs":[["Soap","Helps remove germs","សាប៊ូ","ជួយកម្ចាត់មេរោគ"],["Twenty seconds","A good time to scrub","ម្ភៃវិនាទី","រយៈពេលសមស្របសម្រាប់ត្រដុសដៃ"],["Before eating","Wash hands before a meal","មុនពេលញ៉ាំអាហារ","លាងដៃមុនញ៉ាំអាហារ"],["After the toilet","Wash hands after using the toilet","បន្ទាប់ពីប្រើបង្គន់","លាងដៃបន្ទាប់ពីប្រើបង្គន់"],["Between fingers","Rub between all fingers","ចន្លោះម្រាមដៃ","ត្រដុសចន្លោះម្រាមដៃទាំងអស់"],["Toothbrush","Used to clean teeth","ច្រាសដុសធ្មេញ","ប្រើសម្រាប់សម្អាតធ្មេញ"],["Twice a day","Brush morning and night","ពីរដងក្នុងមួយថ្ងៃ","ដុសធ្មេញព្រឹក និងយប់"],["Fluoride toothpaste","Helps protect teeth","ថ្នាំដុសធ្មេញមានហ្វ្លុយអូរីត","ជួយការពារធ្មេញ"],["Bent elbow","Cover a cough or sneeze","កែងដៃបត់","ខ្ទប់ពេលក្អក ឬកណ្ដាស់"],["Tissue","Cover a cough and throw it away","ក្រដាសជូតមាត់","ខ្ទប់ពេលក្អក ហើយបោះចោល"]]},"care_wellbeing":{"en":"Food, sun and mosquito safety","kh":"អាហារ ពន្លឺថ្ងៃ និងសុវត្ថិភាពពីមូស","pairs":[["Safe water","Helps keep us hydrated","ទឹកស្អាតសម្រាប់ផឹក","ជួយរក្សាជាតិទឹកក្នុងខ្លួន"],["Fruit","Provides nutrients","ផ្លែឈើ","ផ្តល់សារធាតុចិញ្ចឹម"],["Vegetables","Add variety to meals","បន្លែ","បន្ថែមភាពចម្រុះដល់អាហារ"],["Variety","Choose different foods","ភាពចម្រុះ","ជ្រើសរើសអាហារផ្សេងៗគ្នា"],["Shade","A place away from direct sun","ម្លប់","កន្លែងដែលមិនត្រូវពន្លឺថ្ងៃផ្ទាល់"],["Hat","Helps protect face and head","មួក","ជួយការពារមុខ និងក្បាល"],["Sunscreen","Helps protect exposed skin","ឡេការពារកម្តៅថ្ងៃ","ជួយការពារស្បែកដែលប៉ះពន្លឺថ្ងៃ"],["Standing water","A place mosquitoes can breed","ទឹកដក់","កន្លែងដែលមូសអាចបង្កាត់ពូជ"],["Empty containers","Remove collected water","ធុងទទេ","ចាក់ទឹកដែលដក់ចេញ"],["Mosquito net","Can help prevent bites","មុង","អាចជួយការពារមូសខាំ"]]},"care_boundaries":{"en":"Personal safety, boundaries and trusted helpers","kh":"សុវត្ថិភាពផ្ទាល់ខ្លួន ព្រំដែន និងអ្នកជួយដែលទុកចិត្ត","pairs":[["Personal space","The space around a person","លំហផ្ទាល់ខ្លួន","ចន្លោះជុំវិញមនុស្សម្នាក់"],["Step back","Give someone more space","ថយក្រោយ","ទុកចន្លោះឱ្យអ្នកដទៃបន្ថែម"],["Ask first","Check before a hug or touch","សួរជាមុន","សុំអនុញ្ញាតមុនឱប ឬប៉ះ"],["No","Stop and respect the answer","ទេ","ឈប់ ហើយគោរពចម្លើយ"],["Change of mind","Someone may decide to stop","ប្តូរចិត្ត","មនុស្សអាចសម្រេចចិត្តឈប់"],["Your body","Belongs to you","រាងកាយរបស់អ្នក","ជារបស់អ្នក"],["Private parts","Parts covered by underwear","ផ្នែកឯកជន","ផ្នែកដែលខោទ្រនាប់គ្រប"],["Unsafe secret","Tell a trusted adult","អាថ៌កំបាំងមិនមានសុវត្ថិភាព","ប្រាប់មនុស្សធំដែលទុកចិត្ត"],["Trusted adult","Someone who listens and helps","មនុស្សធំដែលទុកចិត្ត","អ្នកដែលស្តាប់ និងជួយ"],["Not your fault","Unwanted touch is not your fault","មិនមែនជាកំហុសរបស់អ្នក","ការប៉ះដែលមិនចង់បានមិនមែនជាកំហុសរបស់អ្នក"]]},"care_roads":{"en":"Crossing roads and road signs","kh":"ការឆ្លងផ្លូវ និងស្លាកចរាចរណ៍","pairs":[["Stop","Wait before crossing","ឈប់","រង់ចាំមុនឆ្លងផ្លូវ"],["Look","Check both directions for traffic","មើល","មើលយានយន្តទាំងសងខាង"],["Listen","Listen for approaching vehicles","ស្តាប់","ស្តាប់សំឡេងយានយន្តដែលជិតមក"],["Safe crossing","Use a crossing where available","កន្លែងឆ្លងមានសុវត្ថិភាព","ប្រើកន្លែងឆ្លងផ្លូវនៅពេលមាន"],["Trusted adult","Ask for help when needed","មនុស្សធំដែលទុកចិត្ត","សុំជំនួយនៅពេលត្រូវការ"],["Walk","Cross carefully without running","ដើរ","ឆ្លងដោយប្រុងប្រយ័ត្ន កុំរត់"],["Red light","Stop and wait","ភ្លើងក្រហម","ឈប់ ហើយរង់ចាំ"],["Green light","Traffic may go when safe","ភ្លើងបៃតង","យានយន្តអាចទៅពេលមានសុវត្ថិភាព"],["Stop sign","Drivers must stop","ស្លាកឈប់","អ្នកបើកបរត្រូវឈប់"],["Road signs","Give road users information","ស្លាកសញ្ញាផ្លូវ","ផ្តល់ព័ត៌មានដល់អ្នកប្រើផ្លូវ"]]}});
       Object.assign(LESSONS,{"care_healthy_foods":{"en":"Healthy foods","kh":"អាហារដែលមានសុខភាពល្អ","pairs":[["Safe water","Helps keep us hydrated","ទឹកស្អាតសម្រាប់ផឹក","ជួយរក្សាជាតិទឹកក្នុងខ្លួន"],["Fruit","Provides nutrients","ផ្លែឈើ","ផ្តល់សារធាតុចិញ្ចឹម"],["Vegetables","Add variety to meals","បន្លែ","បន្ថែមភាពចម្រុះដល់អាហារ"],["Rice","Can provide energy","អង្ករ ឬបាយ","អាចផ្តល់ថាមពល"],["Eggs","Provide protein","ស៊ុត","ផ្តល់ប្រូតេអ៊ីន"],["Clean hands","Wash before eating","ដៃស្អាត","លាងដៃមុនញ៉ាំអាហារ"],["Clean utensils","Help keep food clean","ឧបករណ៍ញ៉ាំស្អាត","ជួយរក្សាអាហារឱ្យស្អាត"],["Variety","Choose different foods","ភាពចម្រុះ","ជ្រើសរើសអាហារផ្សេងៗគ្នា"],["Breakfast","A meal eaten in the morning","អាហារពេលព្រឹក","អាហារដែលញ៉ាំនៅពេលព្រឹក"],["Thirst","A reminder to drink water","ស្រេកទឹក","ជាសញ្ញារំលឹកឱ្យផឹកទឹក"]]}});
-      const SECTION_IDS={tech:['parts','mouse','printer','safety','keyboard'],hygiene:['h_wash','h_teeth','h_cough','h_fuel','h_mosquito','h_sun'],boundaries:['b_bubble','b_consent','b_redflags','b_helpers','b_touch'],road:['r_cross','r_helmet','r_signs'],english:['en_basic','en_sentence','en_grammar'],maths:['math_count','math_add','math_multiply']};
-      const SEC={tech:['Digital Tech','បច្ចេកវិទ្យាឌីជីថល','💻'],hygiene:['Health Promotion','ការលើកកម្ពស់សុខភាព','🩺'],boundaries:['Personal Boundaries','ព្រំដែនផ្ទាល់ខ្លួន','🛡️'],road:['Road Safety','សុវត្ថិភាពចរាចរណ៍','🚦'],english:['English','ភាសាអង់គ្លេស','📖'],maths:['Mathematics','គណិតវិទ្យា','🔢']};
+      Object.assign(LESSONS,{"demo_colours":{"en":"Classroom colours","kh":"ពណ៌ក្នុងថ្នាក់រៀន","pairs":[["Red","A warm colour used for stop signs","ក្រហម","ពណ៌ក្តៅដែលប្រើសម្រាប់ស្លាកឈប់"],["Blue","The colour of a clear sky","ខៀវ","ពណ៌នៃមេឃភ្លឺ"],["Green","The colour of leaves and grass","បៃតង","ពណ៌ស្លឹកឈើ និងស្មៅ"],["Yellow","A bright colour like the sun","លឿង","ពណ៌ភ្លឺដូចព្រះអាទិត្យ"],["Black","A dark colour used for writing","ខ្មៅ","ពណ៌ងងឹតដែលប្រើសម្រាប់សរសេរ"],["White","A light colour like paper","ស","ពណ៌ភ្លឺដូចក្រដាស"]]}});
+      Object.assign(LESSONS.parts,{format:'labelled',teach:{bodyEn:'Look at each computer part and say what it does.',bodyKh:'មើលផ្នែកកុំព្យូទ័រនីមួយៗ ហើយនិយាយថាវាធ្វើអ្វី។',detailEn:'',detailKh:'',answerEn:'Ask students to point to the part before they name it.',answerKh:'សុំឱ្យសិស្សចង្អុលផ្នែកនោះ មុនពេលហៅឈ្មោះ។',items:LESSONS.parts.pairs.map(pair=>({en:pair[0],kh:pair[2],meaningEn:pair[1],meaningKh:pair[3],exampleEn:'',exampleKh:''}))}});
+      Object.assign(LESSONS.care_daily,{format:'routine',teach:{bodyEn:'Healthy habits keep us well at school and at home.',bodyKh:'ទម្លាប់ល្អជួយឱ្យយើងមានសុខភាពល្អនៅសាលា និងនៅផ្ទះ។',detailEn:'Wet your hands with clean water.\nUse soap and scrub for twenty seconds.\nWash between your fingers and the backs of your hands.\nRinse, then dry your hands.\nBrush your teeth twice a day.\nCover a cough with your bent elbow or a tissue.',detailKh:'ធ្វើឱ្យដៃសើមដោយទឹកស្អាត។\nប្រើសាប៊ូ ហើយត្រដុសម្ភៃវិនាទី។\nលាងចន្លោះម្រាមដៃ និងខ្នងដៃ។\nជម្រះ រួចជូតដៃឱ្យស្ងួត។\nដុសធ្មេញពីរដងក្នុងមួយថ្ងៃ។\nខ្ទប់ពេលក្អកដោយកែងដៃបត់ ឬក្រដាសជូតមាត់។',answerEn:'Practise the steps together, then let students show the routine.',answerKh:'អនុវត្តជំហានជាមួយគ្នា រួចឱ្យសិស្សបង្ហាញទម្លាប់នេះ។',items:[]}});
+      Object.assign(LESSONS.demo_colours,{format:'words',teach:{bodyEn:'',bodyKh:'',detailEn:'',detailKh:'',answerEn:'Say the colour, then use it in a short sentence.',answerKh:'និយាយឈ្មោះពណ៌ រួចប្រើវាក្នុងប្រយោគខ្លី។',items:LESSONS.demo_colours.pairs.map(pair=>({en:pair[0],kh:pair[2],meaningEn:pair[1],meaningKh:pair[3],exampleEn:'The '+pair[0].toLowerCase()+' card is on the table.',exampleKh:'កាត'+pair[2]+'នៅលើតុ។'}))}});
+      const SECTION_IDS={tech:[],hygiene:[],boundaries:[],road:[],english:[],khmer:[],maths:[],quiz:[],demo:[]};
+      const SEC={tech:['Digital Tech','បច្ចេកវិទ្យាឌីជីថល','💻'],hygiene:['Health Promotion','ការលើកកម្ពស់សុខភាព','🩺'],boundaries:['Personal Boundaries','ព្រំដែនផ្ទាល់ខ្លួន','🛡️'],road:['Road Safety','សុវត្ថិភាពចរាចរណ៍','🚦'],english:['English','ភាសាអង់គ្លេស','📖'],khmer:['Khmer','ភាសាខ្មែរ','🇰🇭'],maths:['Mathematics','គណិតវិទ្យា','🔢'],quiz:['Quiz','សំណួរ','✅'],demo:['Demo lesson','មេរៀនសាកល្បង','📘']};
       const CUSTOM_SUBJECT_KEY='handa_custom_subjects_v1';
       let customSubjects=[];
       try{const saved=JSON.parse(localStorage.getItem(CUSTOM_SUBJECT_KEY)||'[]');if(Array.isArray(saved))customSubjects=saved.filter(x=>x&&typeof x.id==='string'&&/^custom_subject_[a-z0-9_]+$/.test(x.id)&&typeof x.en==='string'&&typeof x.kh==='string'&&(x.en.trim()||x.kh.trim())&&typeof x.icon==='string').map(x=>({id:x.id,en:x.en,kh:x.kh,icon:x.icon,levels:!!x.levels,category:x.category==='core'?'core':'elective'}));}catch(e){}
       customSubjects.forEach(x=>{SEC[x.id]=[x.en,x.kh,x.icon];SECTION_IDS[x.id]=[];});
-      function hasLevels(section){return ['english','maths'].includes(section)||customSubjects.some(x=>x.id===section&&x.levels);}
+      function hasLevels(){return false;}
       const DELETED_MODULE_KEY='handa_removed_modules_v1';
       let removedModules=new Set();
       try{const saved=JSON.parse(localStorage.getItem(DELETED_MODULE_KEY)||'[]');if(Array.isArray(saved))removedModules=new Set(saved.filter(id=>typeof id==='string'));}catch(e){}
-      function moduleIsCore(id){return id==='english'||id==='maths'||customSubjects.some(x=>x.id===id&&x.category==='core');}
+      function moduleIsCore(id){return id==='english'||id==='khmer'||id==='maths'||id==='tech'||id==='hygiene';}
+      const MODULE_EDIT_KEY='handa_module_edits_v1';
+      const BUILTIN_DEFAULTS={};
+      Object.keys(SEC).forEach(id=>{if(!String(id).startsWith('custom_subject_'))BUILTIN_DEFAULTS[id]={en:SEC[id][0],kh:SEC[id][1],icon:SEC[id][2],category:(id==='english'||id==='khmer'||id==='maths')?'core':'elective'};});
+      let moduleEdits={};
+      try{const saved=JSON.parse(localStorage.getItem(MODULE_EDIT_KEY)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))Object.keys(saved).forEach(id=>{const item=saved[id];if(!BUILTIN_DEFAULTS[id]||!item||typeof item!=='object')return;const en=typeof item.en==='string'?item.en:'';const kh=typeof item.kh==='string'?item.kh:'';if(!en.trim()&&!kh.trim())return;moduleEdits[id]={en,kh,icon:typeof item.icon==='string'&&item.icon.trim()?item.icon:BUILTIN_DEFAULTS[id].icon,category:item.category==='core'?'core':'elective'};});}catch(e){}
+      function moduleRecord(id){const custom=customSubjects.find(x=>x.id===id);if(custom)return custom;const base=BUILTIN_DEFAULTS[id];if(!base)return null;const edit=moduleEdits[id];return {id,en:edit?edit.en:base.en,kh:edit?edit.kh:base.kh,icon:edit?edit.icon:base.icon,category:edit?edit.category:base.category,levels:false};}
+      Object.keys(moduleEdits).forEach(id=>{const record=moduleRecord(id);if(record)SEC[id]=[record.en,record.kh,record.icon];});
+      function placeBuiltinModules(includeMoved){
+        const nav=document.querySelector('.module-menu-list');
+        const core=document.getElementById('custom-core-subjects');
+        const electives=document.getElementById('custom-elective-subjects');
+        if(!nav||!core||!electives)return;
+        ['english','khmer','maths','tech','hygiene'].forEach(id=>{
+          const button=document.querySelector('[data-section="'+id+'"]');
+          if(button&&(core.contains(button)||electives.contains(button)))nav.appendChild(button);
+        });
+        const labels=[...nav.querySelectorAll('.subject-group-label')];
+        function place(ids,label,host,category){
+          let cursor=label;
+          ids.forEach(id=>{
+            const button=document.querySelector('[data-section="'+id+'"]');
+            const record=moduleRecord(id);
+            if(!button||!record||record.category!==category)return;
+            cursor.after(button);
+            cursor=button;
+          });
+          cursor.after(host);
+        }
+        place(['english','khmer','maths'],labels[0],core,'core');
+        place(['tech','hygiene'],labels[1],electives,'elective');
+        if(!includeMoved)return;
+        [['english','core'],['khmer','core'],['maths','core'],['tech','elective'],['hygiene','elective']].forEach(([id,home])=>{
+          const record=moduleRecord(id);
+          const button=document.querySelector('[data-section="'+id+'"]');
+          if(!record||!button||record.category===home)return;
+          (record.category==='core'?core:electives).appendChild(button);
+        });
+      }
+      function sectionLessonCount(section){
+        let records;
+        try { records = editData; } catch (error) { return 0; }
+        return allIds(section, state.currentLevel, records).filter(id=>{const d=getLesson(id,section,state.currentLevel,records);return lessonReady(d)&&!(d&&d.quizOnly)&&!String(id).endsWith('~more');}).length;
+      }
+      function khmerNumber(value){return String(value).replace(/\d/g,digit=>'០១២៣៤៥៦៧៨៩'[digit]);}
+      function lessonCountLabel(count){return count===1?T('1 lesson','មេរៀន ១'):T(count+' lessons','មេរៀន '+khmerNumber(count));}
+      function paintSubjectCount(button, section){
+        if(!button)return;
+        const text=button.querySelector('span:last-child')||button;
+        let small=button.querySelector('small.subject-lesson-count');
+        if(!small){small=document.createElement('small');small.className='subject-lesson-count';text.appendChild(small);}
+        small.textContent=lessonCountLabel(sectionLessonCount(section));
+      }
       function refreshSubjectMenu(){
         const core=document.getElementById('custom-core-subjects'), electives=document.getElementById('custom-elective-subjects');if(!core||!electives)return;
+        placeBuiltinModules(false);
         core.innerHTML='';electives.innerHTML='';
-        ['tech','hygiene'].forEach(id=>{const b=document.querySelector('.module-menu-list [data-section="'+id+'"]');if(b)b.hidden=removedModules.has(id);});
-        customSubjects.filter(subject=>!removedModules.has(subject.id)).forEach(subject=>{const button=document.createElement('button');button.type='button';button.className='module-menu-item';button.dataset.section=subject.id;const icon=document.createElement('span');icon.className='module-menu-icon';icon.textContent=subject.icon;const text=document.createElement('span');const name=document.createElement('strong');name.textContent=T(subject.en,subject.kh);const sub=document.createElement('small');sub.textContent=T('Your module','មេរៀនរបស់អ្នក');text.append(name,sub);const arrow=document.createElement('span');arrow.className='module-arrow';arrow.textContent='→';button.append(icon,text,arrow);button.addEventListener('click',()=>chooseMenuModule(subject.id));(subject.category==='core'?core:electives).appendChild(button);});
+        ['english','khmer','maths','tech','hygiene'].forEach(id=>{const b=document.querySelector('.module-menu-list [data-section="'+id+'"]');const record=moduleRecord(id);if(b){b.hidden=removedModules.has(id);if(record){const icon=b.querySelector('.module-menu-icon');const name=b.querySelector('strong');if(icon)icon.textContent=record.icon;if(name)name.textContent=T(record.en,record.kh);}paintSubjectCount(b,id);}});
+        customSubjects.filter(subject=>!removedModules.has(subject.id)).forEach(subject=>{const button=document.createElement('button');button.type='button';button.className='module-menu-item';button.dataset.section=subject.id;const icon=document.createElement('span');icon.className='module-menu-icon';icon.textContent=subject.icon;const text=document.createElement('span');const name=document.createElement('strong');name.textContent=T(subject.en,subject.kh);text.append(name);button.append(icon,text);paintSubjectCount(button,subject.id);button.addEventListener('click',()=>chooseMenuModule(subject.id));(subject.category==='core'?core:electives).appendChild(button);});
+        placeBuiltinModules(true);
+        syncSidebarSelection();
+        const title=document.getElementById('workspace-bar-title');
+        if(title)title.textContent=state.activeModule==='class'?T('Class list','បញ្ជីឈ្មោះសិស្ស'):state.activeModule==='progress'?T('Progress','វឌ្ឍនភាព'):state.activeModule==='guide'?T('Guide','ការណែនាំ'):state.activeModule==='wheel'?T('Class Wheel','កង់ជ្រើសរើសសិស្ស'):state.activeModule==='globe'?T('World Globe','ផែនដីពិភពលោក'):state.activeModule==='create'?T('Create a new module','បង្កើតមុខវិជ្ជាថ្មី'):state.activeModule==='letter'?T('A note from the creator','សារពីអ្នកបង្កើត'):state.activeModule==='quiz'||state.activeModule==='quiz_lesson'||state.activeModule==='edit_practice'?T('Quiz','សំណួរ'):state.activeSection&&SEC[state.activeSection]?T(SEC[state.activeSection][0],SEC[state.activeSection][1]):T('Handa Beyond','Handa Beyond');
       }
       function deleteModule(){
+        if(!hubIsTeacher())return;
         const id=state.activeSection;if(!id||moduleIsCore(id)||!SEC[id]||removedModules.has(id))return;
         const name=T(SEC[id][0],SEC[id][1]);
         if(!confirm(T('Remove “'+name+'” from the menu? Its topics will no longer be accessible.','លុប “'+name+'” ចេញពីម៉ឺនុយ? ប្រធានបទរបស់វានឹងមិនអាចបើកបានទៀតទេ។')))return;
@@ -4499,36 +4859,103 @@
         removedModules=updated;undoableTopics.clear();state.activeSection='';state.activeModule='map';saveState();updateHeaderUI();refreshSubjectMenu();renderActiveStage();showToast(T('Module removed.','បានលុបមុខវិជ្ជា។'));
       }
       let editingSubjectId=null;
-      function openSubjectCreator(id){
-        const form=document.getElementById('subject-creator'), subject=customSubjects.find(x=>x.id===id);
-        editingSubjectId=subject?subject.id:null;form.reset();form.hidden=false;const modal=form.closest('.module-modal-card');modal.classList.add('creator-active');modal.scrollTop=0;
-        document.getElementById('subject-error').textContent='';
-        document.getElementById('subject-form-title').textContent=subject?T('Edit module','កែប្រែមុខវិជ្ជា'):T('Create a new module','បង្កើតមុខវិជ្ជាថ្មី');
-        document.getElementById('subject-save-button').textContent=subject?T('Save module','រក្សាទុកមុខវិជ្ជា'):T('Create module','បង្កើតមុខវិជ្ជា');
+      let emojiPickerGroup=-1;
+      function emojiLibrary(){return Array.isArray(window.HANDA_EMOJI_LIBRARY)?window.HANDA_EMOJI_LIBRARY:[];}
+      function emojiLibrarySize(){return emojiLibrary().reduce((sum,group)=>sum+(group.emoji||[]).length,0);}
+      function emojiGroupLabel(name){return T(name,({ 'Smileys & Emotion':'ស្នាមញញឹម និងអារម្មណ៍','People & Body':'មនុស្ស និងរាងកាយ','Animals & Nature':'សត្វ និងធម្មជាតិ','Food & Drink':'អាហារ និងភេសជ្ជៈ','Travel & Places':'ការធ្វើដំណើរ និងទីកន្លែង','Activities':'សកម្មភាព','Objects':'វត្ថុ','Symbols':'និមិត្តសញ្ញា','Flags':'ទង់ជាតិ' })[name]||name);}
+      function paintEmojiChoices(){
+        const grid=document.getElementById('emoji-grid');
+        const groups=document.getElementById('emoji-groups');
+        const count=document.getElementById('emoji-count');
+        if(!grid||!groups)return;
+        const library=emojiLibrary();
+        if(!library.length){grid.innerHTML='<p class="teach-muted">'+E(T('The emoji library could not be loaded.','មិនអាចផ្ទុកបណ្ណាល័យអ៊ីម៉ូជីបានទេ។'))+'</p>';return;}
+        const query=(document.getElementById('emoji-search')?.value||'').trim().toLowerCase();
+        const selected=document.getElementById('subject-icon')?.value||'';
+        groups.innerHTML='<button type="button" class="emoji-group'+( !query&&emojiPickerGroup<0?' is-active':'')+'" onclick="showEmojiGroup(-1)">'+E(T('All emoji','អ៊ីម៉ូជីទាំងអស់'))+'</button>'+library.map((group,index)=>'<button type="button" class="emoji-group'+( !query&&index===emojiPickerGroup?' is-active':'')+'" onclick="showEmojiGroup('+index+')">'+E(emojiGroupLabel(group.name))+'</button>').join('');
+        let items=[];
+        if(query)library.forEach(group=>(group.emoji||[]).forEach(item=>{if(String(item[1]).toLowerCase().includes(query)||item[0]===query)items.push(item);}));
+        else if(emojiPickerGroup<0)library.forEach(group=>(group.emoji||[]).forEach(item=>items.push(item)));
+        else items=((library[emojiPickerGroup]||library[0]||{}).emoji)||[];
+        grid.innerHTML=items.map(item=>'<button type="button" class="emoji-choice'+(item[0]===selected?' is-selected':'')+'" role="option" aria-label="'+E(item[1])+'" data-emoji="'+E(item[0])+'" onclick="chooseModuleEmoji(this.dataset.emoji)">'+item[0]+'</button>').join('')||'<p class="teach-muted">'+E(T('No emoji matches that search.','រកមិនឃើញអ៊ីម៉ូជីដែលត្រូវនឹងការស្វែងរកទេ។'))+'</p>';
+        if(count)count.textContent=query?T(items.length+' matching emoji', 'អ៊ីម៉ូជី '+items.length+' ដែលត្រូវគ្នា'):emojiPickerGroup<0?T('All '+emojiLibrarySize()+' emoji. Search or choose a group to narrow the library.', 'អ៊ីម៉ូជីទាំងអស់ '+emojiLibrarySize()+'។ ស្វែងរក ឬជ្រើសក្រុមដើម្បីបង្រួមបណ្ណាល័យ។'):T(items.length+' emoji in this group. The library has '+emojiLibrarySize()+' emoji.', 'អ៊ីម៉ូជី '+items.length+' ក្នុងក្រុមនេះ។ បណ្ណាល័យមានអ៊ីម៉ូជី '+emojiLibrarySize()+'។');
+      }
+      function toggleEmojiPicker(){
+        const panel=document.getElementById('emoji-picker');
+        const button=document.getElementById('emoji-current');
+        if(!panel)return;
+        const open=panel.hidden;
+        panel.hidden=!open;
+        if(button)button.setAttribute('aria-expanded',String(open));
+        if(open){paintEmojiChoices();document.getElementById('emoji-grid')?.scrollIntoView({block:'nearest'});document.getElementById('emoji-search')?.focus({preventScroll:true});}
+      }
+      function showEmojiGroup(index){emojiPickerGroup=Number(index);const search=document.getElementById('emoji-search');if(search)search.value='';paintEmojiChoices();document.getElementById('emoji-grid')?.scrollIntoView({block:'nearest'});}
+      function chooseModuleEmoji(emoji){
+        if(!emoji)return;
+        const input=document.getElementById('subject-icon');
+        const glyph=document.getElementById('emoji-current-glyph');
+        if(input)input.value=emoji;
+        if(glyph)glyph.textContent=emoji;
+        const panel=document.getElementById('emoji-picker');
+        const button=document.getElementById('emoji-current');
+        if(panel)panel.hidden=true;
+        if(button){button.setAttribute('aria-expanded','false');button.focus({preventScroll:true});}
+      }
+      function renderSubjectCreator(stage){
+        const subject=moduleRecord(editingSubjectId);
+        const lessonChoice=subject?'':'<p class="teach-muted">'+E(T('You can add lessons to this module now, or create the module and add lessons later.','អ្នកអាចបន្ថែមមេរៀនក្នុងមុខវិជ្ជានេះឥឡូវនេះ ឬបង្កើតមុខវិជ្ជា រួចបន្ថែមមេរៀននៅពេលក្រោយ។'))+'</p>';
+        const lessonButton=subject?'':'<button type="button" class="teach-btn" onclick="createSubject(event, true)">'+E(T('Create module and add a lesson','បង្កើតមុខវិជ្ជា ហើយបន្ថែមមេរៀន'))+'</button>';
+        const icon=subject&&subject.icon?subject.icon:'📘';
+        const iconField='<div class="emoji-field"><p class="emoji-field-label">'+E(T('Choose an icon','ជ្រើសរើសរូបតំណាង'))+'</p><input type="hidden" id="subject-icon" value="'+E(icon)+'"><button type="button" id="emoji-current" class="emoji-current" aria-expanded="true" aria-controls="emoji-picker" onclick="toggleEmojiPicker()"><span id="emoji-current-glyph" aria-hidden="true">'+E(icon)+'</span><span>'+E(T('Any emoji from the full library','អ៊ីម៉ូជីណាមួយពីបណ្ណាល័យទាំងមូល'))+'</span></button><div id="emoji-picker" class="emoji-picker"><label class="emoji-search-label">'+E(T('Search emoji','ស្វែងរកអ៊ីម៉ូជី'))+'<input id="emoji-search" type="search" autocomplete="off" placeholder="'+E(T('Search the emoji library','ស្វែងរកក្នុងបណ្ណាល័យអ៊ីម៉ូជី'))+'"></label><div id="emoji-groups" class="emoji-groups"></div><p id="emoji-count" class="emoji-count"></p><div id="emoji-grid" class="emoji-grid" role="listbox" aria-label="'+E(T('Emoji library','បណ្ណាល័យអ៊ីម៉ូជី'))+'"></div></div></div>';
+        stage.innerHTML='<section class="teach-shell subject-page"><h2>'+E(subject?T('Edit module','កែប្រែមុខវិជ្ជា'):T('Create a new module','បង្កើតមុខវិជ្ជាថ្មី'))+'</h2><p class="teach-muted">'+E(T('Name the module and choose where it appears in the sidebar.','ដាក់ឈ្មោះមុខវិជ្ជា ហើយជ្រើសរើសកន្លែងបង្ហាញក្នុងរបារចំហៀង។'))+'</p><form id="subject-creator" class="subject-creator" novalidate onsubmit="createSubject(event)"><label>'+E(T('Module name in English','ឈ្មោះមុខវិជ្ជាជាភាសាអង់គ្លេស'))+'<input id="subject-name-en"></label><label>'+E(T('Module name in Khmer (optional)','ឈ្មោះមុខវិជ្ជាជាភាសាខ្មែរ (អាចមិនបំពេញ)'))+'<input id="subject-name-kh"></label>'+iconField+'<label>'+E(T('Add to','បន្ថែមទៅ'))+'<select id="subject-category"><option value="core">'+E(T('Core subjects','មុខវិជ្ជាស្នូល'))+'</option><option value="elective">'+E(T('Electives','មុខវិជ្ជាជ្រើសរើស'))+'</option></select></label>'+lessonChoice+'<p id="subject-error" role="alert" class="teach-feedback teach-error"></p><div class="teach-actions"><button type="button" id="subject-save-button" onclick="createSubject(event)" class="teach-btn teach-primary">'+E(subject?T('Save module','រក្សាទុកមុខវិជ្ជា'):T('Create module','បង្កើតមុខវិជ្ជា'))+'</button>'+lessonButton+'<button type="button" class="teach-btn" onclick="closeSubjectCreator()">'+E(T('Cancel','បោះបង់'))+'</button></div></form></section>';
         document.getElementById('subject-name-en').value=subject?subject.en:'';
         document.getElementById('subject-name-kh').value=subject?subject.kh:'';
-        document.getElementById('subject-icon').value=subject?subject.icon:'📘';
-        document.getElementById('subject-levels').checked=subject?subject.levels:false;
-        const category=document.getElementById('subject-category');category.options[0].textContent=T('Core subjects','មុខវិជ្ជាស្នូល');category.options[1].textContent=T('Electives','មុខវិជ្ជាជ្រើសរើស');category.value=subject?subject.category:'elective';
+        document.getElementById('subject-icon').value=icon;
+        document.getElementById('subject-category').value=subject?subject.category:'elective';
+        const search=document.getElementById('emoji-search');
+        if(search){search.addEventListener('input',paintEmojiChoices);search.addEventListener('keydown',event=>{if(event.key==='Enter')event.preventDefault();});}
+        emojiPickerGroup=-1;
+        paintEmojiChoices();
         document.getElementById('subject-name-en').focus({preventScroll:true});
       }
-      function editSubject(){if(!customSubjects.some(x=>x.id===state.activeSection))return;const id=state.activeSection;const panel=document.getElementById('module-menu-panel');if(panel.hidden||panel.classList.contains('module-closing'))toggleModuleMenu();openSubjectCreator(id);}
-      function closeSubjectCreator(){const form=document.getElementById('subject-creator');form.hidden=true;form.reset();form.closest('.module-modal-card').classList.remove('creator-active');editingSubjectId=null;document.getElementById('subject-error').textContent='';}
-      function createSubject(event){
+      function openSubjectCreator(id){
+        const subject=id?moduleRecord(id):null;
+        editingSubjectId=subject?subject.id:null;
+        state.activeSection='';
+        state.activeModule='create';
+        saveState();
+        updateHeaderUI();
+        renderActiveStage();
+        closeSidebar();
+      }
+      function editSubject(){const id=state.activeSection;if(!id||!moduleRecord(id)||removedModules.has(id))return;openSubjectCreator(id);}
+      function closeSubjectCreator(){editingSubjectId=null;state.activeModule='map';state.activeSection='';saveState();updateHeaderUI();renderActiveStage();}
+      function createSubject(event, addLesson){
         if(event)event.preventDefault();const en=document.getElementById('subject-name-en').value.trim(),kh=document.getElementById('subject-name-kh').value.trim(),error=document.getElementById('subject-error');
         if(!en&&!kh){error.textContent=T('Enter a module name in English or Khmer.','សូមបញ្ចូលឈ្មោះមុខវិជ្ជាជាភាសាអង់គ្លេស ឬខ្មែរ។');return false;}
+        const icon=(document.getElementById('subject-icon').value||'📘').trim()||'📘';
+        const category=document.getElementById('subject-category').value==='core'?'core':'elective';
         const editing=!!editingSubjectId;
-        const item={id:editingSubjectId||'custom_subject_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),en,kh,icon:document.getElementById('subject-icon').value,levels:document.getElementById('subject-levels').checked,category:document.getElementById('subject-category').value==='core'?'core':'elective'};
+        if(editing&&BUILTIN_DEFAULTS[editingSubjectId]){
+          const next={...moduleEdits,[editingSubjectId]:{en,kh,icon,category}};
+          try{localStorage.setItem(MODULE_EDIT_KEY,JSON.stringify(next));}catch(e){error.textContent=T('Could not save this module. Browser storage may be blocked or full. Open the website directly in your browser and try again.','មិនអាចរក្សាទុកមុខវិជ្ជានេះបានទេ។ ទំហំផ្ទុកអាចពេញ ឬត្រូវបានរារាំង។ សូមបើកគេហទំព័រដោយផ្ទាល់ក្នុងកម្មវិធីរុករក។');return false;}
+          moduleEdits=next;SEC[editingSubjectId]=[en,kh,icon];
+          const savedId=editingSubjectId;editingSubjectId=null;refreshSubjectMenu();selectSection(savedId);closeSidebar();
+          showToast(T('Module saved!','បានរក្សាទុកមុខវិជ្ជា!'));return false;
+        }
+        const item={id:editingSubjectId||'custom_subject_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),en,kh,icon,levels:false,category};
         const updated=editing?customSubjects.map(x=>x.id===item.id?item:x):[...customSubjects,item];
         try{localStorage.setItem(CUSTOM_SUBJECT_KEY,JSON.stringify(updated));}catch(e){error.textContent=T('Could not save this module. Browser storage may be blocked or full. Open the website directly in your browser and try again.','មិនអាចរក្សាទុកមុខវិជ្ជានេះបានទេ។ ទំហំផ្ទុកអាចពេញ ឬត្រូវបានរារាំង។ សូមបើកគេហទំព័រដោយផ្ទាល់ក្នុងកម្មវិធីរុករក។');return false;}
         customSubjects=updated;SEC[item.id]=[item.en,item.kh,item.icon];if(!SECTION_IDS[item.id])SECTION_IDS[item.id]=[];
-        closeSubjectCreator();refreshSubjectMenu();closeModuleMenu();selectSection(item.id);showToast(editing?T('Module saved!','បានរក្សាទុកមុខវិជ្ជា!'):T('Module created! Add your first lesson.','បានបង្កើតមុខវិជ្ជា! សូមបន្ថែមមេរៀនដំបូង។'));return false;
+        editingSubjectId=null;refreshSubjectMenu();selectSection(item.id);closeSidebar();
+        if(!editing&&addLesson){showToast(T('Module created. Add a lesson now.','បានបង្កើតមុខវិជ្ជា។ បន្ថែមមេរៀនឥឡូវនេះ។'));openLessonTypePicker();return false;}
+        showToast(editing?T('Module saved!','បានរក្សាទុកមុខវិជ្ជា!'):T('Module created. You can add lessons now or later.','បានបង្កើតមុខវិជ្ជា។ អ្នកអាចបន្ថែមមេរៀនឥឡូវនេះ ឬពេលក្រោយ។'));return false;
       }
       refreshSubjectMenu();
-      Object.assign(window,{openSubjectCreator,closeSubjectCreator,createSubject,editSubject,deleteModule,refreshSubjectMenu});
+      Object.assign(window,{openSubjectCreator,closeSubjectCreator,createSubject,editSubject,deleteModule,refreshSubjectMenu,toggleEmojiPicker,showEmojiGroup,chooseModuleEmoji,paintEmojiChoices});
       const LK='handa_bilingual_lessons_v2';let editData={},lessonId='',mode='cards',idx=0,flipped=false,matched=[],selected=null,order=[],feedback='',quizAnswers=[],quizDone=false,dragIndex=null;
       function E(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-      function km(){return document.body.classList.contains('lang-km');} function both(){return document.body.classList.contains('lang-both');} function T(en,kh){en=en||'';kh=kh||'';if(!en)return kh;if(!kh)return en;return both()?en+' / '+kh:km()?kh:en;} function term(p){return (state.activeSection==='english'&&km()&&p[0]&&p[2]?p[0]+' — '+p[2]:T(p[0],p[2]))||T('Look at the picture','មើលរូបភាព');} function meaning(p){return T(p[1],p[3])||T('No meaning added yet','មិនទាន់បានបន្ថែមអត្ថន័យ');}
+      function km(){return document.body.classList.contains('lang-km');} function both(){return false;} function T(en,kh){en=en||'';kh=kh||'';if(!en)return kh;if(!kh)return en;return km()?kh:en;} function languageSubject(){return state.activeSection==='english'||state.activeSection==='khmer';} function term(p){return (languageSubject()&&km()&&p[0]&&p[2]?p[0]+' — '+p[2]:T(p[0],p[2]))||T('Look at the picture','មើលរូបភាព');} function meaning(p){return T(p[1],p[3])||T('No meaning added yet','មិនទាន់បានបន្ថែមអត្ថន័យ');}
       function readEdits(){try{const x=JSON.parse(localStorage.getItem(LK)||'{}');return x&&typeof x==='object'&&!Array.isArray(x)?x:{};}catch(e){return {};}}
       // Large lesson records (including images) are stored separately in IndexedDB.
       // The legacy localStorage copy is intentionally retained, never re-imported
@@ -4566,11 +4993,12 @@
             delete loaded[LEGACY_MODULE_CATALOG];
           }
           editData=loaded;persistedLessons=new Map(Object.entries(loaded));
+          if(typeof refreshSubjectMenu==='function')refreshSubjectMenu();
         }catch(error){lessonStorageError=error;if(lessonDB)lessonDB.close();lessonDB=null;console.warn('Handa lesson storage unavailable:',error);}
       }
       const lessonStorageReady=initializeLessonStorage();
       function storageWarning(){return T('Lesson storage is unavailable. Existing local backup data may be shown, but new lesson changes cannot be saved. Close other hub tabs, allow browser storage and reload.','ទំហំផ្ទុកមេរៀនមិនអាចប្រើបានទេ។ អាចបង្ហាញទិន្នន័យចាស់ ប៉ុន្តែមិនអាចរក្សាទុកការកែប្រែថ្មីបានទេ។ សូមបិទផ្ទាំងផ្សេង អនុញ្ញាតការផ្ទុកទិន្នន័យ ហើយផ្ទុកទំព័រឡើងវិញ។');}
-      function validLesson(d){return !!(d&&typeof d==='object'&&((typeof d.en==='string'&&d.en.trim())||(typeof d.kh==='string'&&d.kh.trim()))&&Array.isArray(d.pairs)&&d.pairs.every(p=>Array.isArray(p)&&(p.length===4||p.length===5)&&p.every(x=>typeof x==='string')));}
+      function validLesson(d){if(!(d&&typeof d==='object'&&((typeof d.en==='string'&&d.en.trim())||(typeof d.kh==='string'&&d.kh.trim()))))return false;if(typeof d.format==='string'&&d.teach&&typeof d.teach==='object')return true;return Array.isArray(d.pairs)&&d.pairs.every(p=>Array.isArray(p)&&(p.length===4||p.length===5)&&p.every(x=>typeof x==='string'));}
       function getLesson(id, section=state.activeSection, level=state.currentLevel, records=editData){
         const suffix=id.match(/^(.*)~(more|saved1|saved2|saved3)$/);
         if(suffix){
@@ -4598,7 +5026,7 @@
       }
       function shuffle(n){const a=Array.from({length:n},(_,i)=>i);for(let i=n-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
       function topicIcon(id){
-        const icons={parts:'🖥️',mouse:'🖱️',printer:'🖨️',safety:'🔐',keyboard:'⌨️','parts~more':'⚙️','mouse~more':'🖲️','printer~more':'📄','safety~more':'🛡️','keyboard~more':'🔤',care_daily:'🧼',care_wellbeing:'☀️',care_healthy_foods:'🥗',care_boundaries:'🤝',care_roads:'🚦',r_helmet:'🚲',en_basic:'💬',en_sentence:'📝',en_grammar:'📚',math_count:'🔢',math_add:'➕',math_multiply:'✖️'};
+        const icons={parts:'🖥️',mouse:'🖱️',printer:'🖨️',safety:'🔐',keyboard:'⌨️','parts~more':'⚙️','mouse~more':'🖲️','printer~more':'📄','safety~more':'🛡️','keyboard~more':'🔤',care_daily:'🧼',care_wellbeing:'☀️',care_healthy_foods:'🥗',care_boundaries:'🤝',care_roads:'🚦',r_helmet:'🚲',en_basic:'💬',en_sentence:'📝',en_grammar:'📚',math_count:'🔢',math_add:'➕',math_multiply:'✖️',demo_colours:'🎨'};
         const base=id.split('~')[0];return icons[id]||icons[base]||'📘';
       }
       const DELETED_TOPIC_KEY='handa_removed_topics_v1';
@@ -4607,52 +5035,174 @@
       function topicScope(section=state.activeSection, level=state.currentLevel){return section+'|'+(hasLevels(section)?normalizeLvl(level):'all')+'|';}
       function persistRemovedTopics(){try{localStorage.setItem(DELETED_TOPIC_KEY,JSON.stringify([...removedTopics]));return true;}catch(e){return false;}}
       function deleteTopic(id){
+        if(!hubIsTeacher())return;
         const d=getLesson(id);if(!d)return;
         const key=topicScope()+id;removedTopics.add(key);undoableTopics.add(key);
-        const saved=persistRemovedTopics();renderActiveStage();
+        const saved=persistRemovedTopics();refreshSubjectMenu();
+        if(lessonId===id&&['teach_lesson','flash_lesson','edit_lesson','new_lesson'].includes(state.activeModule))backTopics();
+        else renderActiveStage();
         showToast(saved?T('Topic deleted','បានលុបប្រធានបទ'):T('Browser storage blocked: deletion lasts only for this session.','កម្មវិធីរុករករារាំងការរក្សាទុក៖ ការលុបមានតែសម្រាប់ពេលនេះ។'));
       }
       function restoreTopics(){
         const prefix=topicScope();for(const key of [...undoableTopics])if(key.startsWith(prefix)){removedTopics.delete(key);undoableTopics.delete(key);}
-        const saved=persistRemovedTopics();renderActiveStage();
+        const saved=persistRemovedTopics();refreshSubjectMenu();renderActiveStage();
         if(!saved)showToast(T('Browser storage blocked: restoration lasts only for this session.','កម្មវិធីរុករករារាំងការរក្សាទុក៖ ការស្ដារមានតែសម្រាប់ពេលនេះ។'));
       }
       function removedCount(){const prefix=topicScope();return [...undoableTopics].filter(key=>key.startsWith(prefix)).length;}
+      function hubIsTeacher(){return true;}
+      function teachReady(d){
+        if(!d||!d.format||!d.teach)return false;
+        const teach=d.teach;
+        if(Array.isArray(teach.items)&&teach.items.some(item=>item&&(item.en||item.kh||item.meaningEn||item.meaningKh)))return true;
+        return !!(teach.bodyEn||teach.bodyKh||teach.detailEn||teach.detailKh);
+      }
+      function practiceReady(d){
+        if(!validLesson(d))return false;
+        const pairs=(d.pairs||[]).filter(p=>pairHasPrompt(p)&&pairHasAnswer(p));
+        return pairs.length>=4&&['cards','match','blank','quiz'].every(modeName=>availableModes(d).includes(modeName));
+      }
+      function lessonReady(d){
+        if(!validLesson(d))return false;
+        return teachReady(d)||(d.pairs||[]).some(p=>pairHasPrompt(p)&&pairHasAnswer(p));
+      }
+      const SUBJECT_FORMATS={
+        english:[['flashcards','Flashcards','កាត'],['words','Learning words','ពាក្យរៀន'],['scenario','Case scenario','សេណារីយ៉ូ'],['reading','Reading passage','អត្ថបទអាន'],['writing','Short writing task','កិច្ចការសរសេរខ្លី']],
+        khmer:[['flashcards','Flashcards','កាត'],['words','Learning words','ពាក្យរៀន'],['scenario','Case scenario','សេណារីយ៉ូ'],['reading','Reading passage','អត្ថបទអាន'],['writing','Short writing task','កិច្ចការសរសេរខ្លី']],
+        maths:[['flashcards','Flashcards','កាត'],['worked','Worked example','ឧទាហរណ៍ដែលបានដោះស្រាយ'],['practice','Practice problems','លំហាត់អនុវត្ត'],['word','Word problem','ចំណោទពាក្យ']],
+        tech:[['flashcards','Flashcards','កាត'],['steps','Step-by-step procedure','នីតិវិធីជាជំហាន'],['labelled','Labelled example','ឧទាហរណ៍មានស្លាក'],['safety','Safety scenario','សេណារីយ៉ូសុវត្ថិភាព']],
+        hygiene:[['flashcards','Flashcards','កាត'],['routine','Routine steps','ជំហានទម្លាប់'],['scenario','Case scenario','សេណារីយ៉ូ'],['discuss','Discussion prompt','សំណួរពិភាក្សា']],
+        demo:[['flashcards','Flashcards','កាត'],['words','Learning words','ពាក្យរៀន']]
+      };
+      function formatsFor(section){return SUBJECT_FORMATS[section]||[['flashcards','Flashcards','កាត'],['explain','Explanation','ការពន្យល់'],['steps','Step by step','ជំហានៗ'],['scenario','Case scenario','សេណារីយ៉ូ']];}
+      function formatLabel(format){const found=formatsFor(state.activeSection).concat(Object.values(SUBJECT_FORMATS).flat()).find(item=>item[0]===format);return found?T(found[1],found[2]):format;}
+      let subjectFormat='';
+      let savedLessonModule='';
+      let savedLessonId='';
+      let savedQuizId='';
+      let savedQuizSection='';
+      let uploadKind='any';
+      let pendingLessonFile=null;
+      let pendingLessonFormat='';
+      let teachItemIndex=0;
+      let teachItemCount=1;
+      function lessonFormatOf(d){return (d&&d.format)||((d&&(d.pairs||[]).length)?'flashcards':'');}
+      function subjectLessons(){return allIds().filter(id=>{const d=getLesson(id);return d&&!d.quizOnly&&!String(id).endsWith('~more');});}
+      function itemFormat(format){return format==='words'||format==='practice'||format==='labelled';}
+      function emptyTeach(){return {bodyEn:'',bodyKh:'',detailEn:'',detailKh:'',answerEn:'',answerKh:'',items:[{en:'',kh:'',meaningEn:'',meaningKh:'',exampleEn:'',exampleKh:''}]};}
+      function teachLabels(format){
+        if(format==='scenario'||format==='safety')return {body:T('Situation in English','ស្ថានភាពជាភាសាអង់គ្លេស'),bodyKh:T('Situation in Khmer','ស្ថានភាពជាភាសាខ្មែរ'),detail:T('Question for the class in English','សំណួរសម្រាប់ថ្នាក់ជាភាសាអង់គ្លេស'),detailKh:T('Question for the class in Khmer','សំណួរសម្រាប់ថ្នាក់ជាភាសាខ្មែរ'),answer:T('Teacher notes in English','កំណត់ចំណាំគ្រូជាភាសាអង់គ្លេស'),answerKh:T('Teacher notes in Khmer','កំណត់ចំណាំគ្រូជាភាសាខ្មែរ')};
+        if(format==='reading')return {body:T('Passage in English','អត្ថបទជាភាសាអង់គ្លេស'),bodyKh:T('Passage in Khmer','អត្ថបទជាភាសាខ្មែរ'),detail:T('Questions in English','សំណួរជាភាសាអង់គ្លេស'),detailKh:T('Questions in Khmer','សំណួរជាភាសាខ្មែរ'),answer:T('Teacher notes in English','កំណត់ចំណាំគ្រូជាភាសាអង់គ្លេស'),answerKh:T('Teacher notes in Khmer','កំណត់ចំណាំគ្រូជាភាសាខ្មែរ')};
+        if(format==='writing'||format==='discuss')return {body:T('Prompt in English','ប្រធានបទជាភាសាអង់គ្លេស'),bodyKh:T('Prompt in Khmer','ប្រធានបទជាភាសាខ្មែរ'),detail:T('What a good answer includes, in English','អ្វីដែលចម្លើយល្អគួរមាន ជាភាសាអង់គ្លេស'),detailKh:T('What a good answer includes, in Khmer','អ្វីដែលចម្លើយល្អគួរមាន ជាភាសាខ្មែរ'),answer:T('Teacher notes in English','កំណត់ចំណាំគ្រូជាភាសាអង់គ្លេស'),answerKh:T('Teacher notes in Khmer','កំណត់ចំណាំគ្រូជាភាសាខ្មែរ')};
+        if(format==='worked'||format==='word')return {body:T('Problem in English','ចំណោទជាភាសាអង់គ្លេស'),bodyKh:T('Problem in Khmer','ចំណោទជាភាសាខ្មែរ'),detail:T('Steps in English','ជំហានជាភាសាអង់គ្លេស'),detailKh:T('Steps in Khmer','ជំហានជាភាសាខ្មែរ'),answer:T('Answer in English','ចម្លើយជាភាសាអង់គ្លេស'),answerKh:T('Answer in Khmer','ចម្លើយជាភាសាខ្មែរ')};
+        if(format==='steps'||format==='routine')return {body:T('Introduction in English','សេចក្តីណែនាំជាភាសាអង់គ្លេស'),bodyKh:T('Introduction in Khmer','សេចក្តីណែនាំជាភាសាខ្មែរ'),detail:T('Steps in English, one per line','ជំហានជាភាសាអង់គ្លេស មួយជំហានក្នុងមួយបន្ទាត់'),detailKh:T('Steps in Khmer, one per line','ជំហានជាភាសាខ្មែរ មួយជំហានក្នុងមួយបន្ទាត់'),answer:T('Teacher notes in English','កំណត់ចំណាំគ្រូជាភាសាអង់គ្លេស'),answerKh:T('Teacher notes in Khmer','កំណត់ចំណាំគ្រូជាភាសាខ្មែរ')};
+        return {body:T('Explanation in English','ការពន្យល់ជាភាសាអង់គ្លេស'),bodyKh:T('Explanation in Khmer','ការពន្យល់ជាភាសាខ្មែរ'),detail:T('Examples in English','ឧទាហរណ៍ជាភាសាអង់គ្លេស'),detailKh:T('Examples in Khmer','ឧទាហរណ៍ជាភាសាខ្មែរ'),answer:T('Teacher notes in English','កំណត់ចំណាំគ្រូជាភាសាអង់គ្លេស'),answerKh:T('Teacher notes in Khmer','កំណត់ចំណាំគ្រូជាភាសាខ្មែរ')};
+      }
+      function quizModes(d){return availableModes(d).filter(modeName=>modeName!=='cards');}
       function allIds(section=state.activeSection, level=state.currentLevel, records=editData){
         const lev=normalizeLvl(level),unlevelled=!hasLevels(section);
-        const base=section==='hygiene'?['care_daily','care_wellbeing','care_healthy_foods','care_boundaries','care_roads','r_helmet']:(SECTION_IDS[section]||[]);
-        const built=base.filter(id=>!LESSONS[id].level||LESSONS[id].level===lev);
-        const extras=unlevelled&&section!=='hygiene'?built.filter(id=>LEVEL_ADDITIONS[id]).map(id=>id+'~more'):[];
-        const previousHealth=[...SECTION_IDS.hygiene,...SECTION_IDS.boundaries,...SECTION_IDS.road];
-        const saved=unlevelled?(section==='hygiene'?previousHealth:built).flatMap(id=>[1,2,3].filter(n=>(n!==1||!built.includes(id))&&validLesson(records[id+'@'+n])).map(n=>id+'~saved'+n)):[];
-        if(section==='hygiene')previousHealth.forEach(id=>{if(!built.includes(id)&&validLesson(records[id]))saved.push(id);if(validLesson(records[id+'~more']))saved.push(id+'~more');});
-        const custom=Object.keys(records).filter(id=>!id.includes('@')&&!id.includes('~')&&!LESSONS[id]&&validLesson(records[id])&&(records[id].section===section||(section==='hygiene'&&['boundaries','road'].includes(records[id].section)))&&(unlevelled||!records[id].level||records[id].level===lev));
+        const base=SECTION_IDS[section]||[];
+        const built=base.filter(id=>LESSONS[id]&&(!LESSONS[id].level||LESSONS[id].level===lev||unlevelled));
+        const extras=[];
+        const saved=[];
+        const custom=Object.keys(records).filter(id=>!id.includes('@')&&!id.includes('~')&&!LESSONS[id]&&validLesson(records[id])&&records[id].section===section);
         return [...built,...extras,...saved,...custom].filter(id=>!removedTopics.has(topicScope(section,lev)+id));
       }
       function pairHasPrompt(p){return Array.isArray(p)&&!!(p[0]||p[2]||p[4]);}
       function pairHasAnswer(p){return Array.isArray(p)&&!!(p[1]||p[3]);}
-      function listPairs(d,modeName){const all=modeName==='match'?(d.matchPairs===undefined?d.pairs:d.matchPairs):modeName==='drag'?(d.dragPairs===undefined?d.pairs:d.dragPairs):d.pairs;return all.filter(p=>pairHasPrompt(p)&&((modeName==='match'||modeName==='drag')?pairHasAnswer(p):modeName==='typing'?!!(p[0]||p[2]):true));}
+      function listPairs(d,modeName){if(!d)return [];const fallback=Array.isArray(d.pairs)?d.pairs:[];const all=modeName==='match'?(Array.isArray(d.matchPairs)?d.matchPairs:[]):modeName==='drag'?(d.dragPairs===undefined?fallback:d.dragPairs):fallback;return (Array.isArray(all)?all:[]).filter(p=>pairHasPrompt(p)&&((modeName==='match'||modeName==='drag')?pairHasAnswer(p):modeName==='typing'?!!(p[0]||p[2]):true));}
       function cards(){return listPairs(getLesson(lessonId),mode);}
-      function defaultQuestions(d){const p=d.pairs.filter(x=>pairHasPrompt(x)&&pairHasAnswer(x));if(p.length<3)return [];return p.map((x,i)=>['What matches “'+(x[0]||x[2])+'”?','តើអត្ថន័យណាត្រូវនឹង “'+(x[2]||x[0])+'”?',x[1]||x[3],x[3]||x[1],p[(i+1)%p.length][1]||p[(i+1)%p.length][3],p[(i+1)%p.length][3]||p[(i+1)%p.length][1],p[(i+2)%p.length][1]||p[(i+2)%p.length][3],p[(i+2)%p.length][3]||p[(i+2)%p.length][1],x[4]||'']);}
+      function defaultQuestions(d){const p=(d.pairs||[]).filter(x=>pairHasPrompt(x)&&pairHasAnswer(x));if(p.length<3)return [];return p.map((x,i)=>['What matches “'+(x[0]||x[2])+'”?','តើអត្ថន័យណាត្រូវនឹង “'+(x[2]||x[0])+'”?',x[1]||x[3],x[3]||x[1],p[(i+1)%p.length][1]||p[(i+1)%p.length][3],p[(i+1)%p.length][3]||p[(i+1)%p.length][1],p[(i+2)%p.length][1]||p[(i+2)%p.length][3],p[(i+2)%p.length][3]||p[(i+2)%p.length][1],x[4]||'']);}
       function quizReady(q){if(!Array.isArray(q)||(q.length!==8&&q.length!==9))return false;return !!(q[0]||q[1]||q[8])&&[2,4,6].every(i=>!!(q[i]||q[i+1]));}
-      function questions(d){return (Array.isArray(d.quiz)?d.quiz:defaultQuestions(d)).filter(quizReady);}
+      function questions(d){return (Array.isArray(d&&d.quiz)?d.quiz:[]).filter(quizReady);}
       function defaultBlanks(d){const pairs=(d.pairs||[]).filter(p=>pairHasPrompt(p)&&pairHasAnswer(p));const source=pairs.length?pairs:(d.matchPairs||[]).filter(p=>pairHasPrompt(p)&&pairHasAnswer(p));if(source.length)return source.map(p=>[p[1]?'____ — '+p[1]:'',p[0]||'',p[3]?'____ — '+p[3]:'',p[2]||'',p[4]||'']);return (Array.isArray(d.quiz)?d.quiz:[]).filter(q=>Array.isArray(q)&&((q[0]&&q[2])||(q[1]&&q[3]))).map(q=>[q[0]?q[0]+' ____':'',q[2]||'',q[1]?q[1]+' ____':'',q[3]||'',q[8]||'']);}
-      function blankItems(d){return (Array.isArray(d.blanks)?d.blanks:defaultBlanks(d)).filter(p=>Array.isArray(p)&&((p[0]&&p[1])||(p[2]&&p[3])));}
+      function blankItems(d){return (Array.isArray(d&&d.blanks)?d.blanks:[]).filter(p=>Array.isArray(p)&&((p[0]&&p[1])||(p[2]&&p[3])));}
       function availableModes(d){return [...(listPairs(d,'cards').length?['cards']:[]),...(listPairs(d,'match').length?['match']:[]),...(blankItems(d).length?['blank']:[]),...(questions(d).length?['quiz']:[])];}
-      function openLesson(id){lessonId=id;state.activeModule='new_lesson';const d=getLesson(id);setMode(availableModes(d)[0]||'empty');}
-      function backTopics(){state.activeModule='map';renderActiveStage();}
+      function openLesson(id){const d=getLesson(id);if(!lessonReady(d)){if(hubIsTeacher()){editLesson(id);return;}showToast(T('This topic is not ready yet.','ប្រធានបទនេះមិនទាន់រួចរាល់ទេ។'));return;}lessonId=id;subjectFormat='';teachItemIndex=0;state.activeModule='teach_lesson';renderActiveStage();}
+      function openQuizLesson(section,id,nextMode){state.activeSection=section;lessonId=id;state.activeModule='quiz_lesson';const d=getLesson(id,section)||{};const modes=quizModes(d);const chosen=nextMode&&modes.includes(nextMode)?nextMode:(modes[0]||'empty');updateHeaderUI();setMode(chosen);}
+      function openFlashcards(){state.activeModule='flash_lesson';mode='cards';idx=0;flipped=false;renderActiveStage();}
+      function backFromQuiz(){state.activeSection='';state.activeModule='quiz';updateHeaderUI();renderActiveStage();closeSidebar();}
+      function backTopics(){if(state.activeModule==='quiz_lesson'||state.activeModule==='edit_practice'){backFromQuiz();return;}if(state.activeSection==='demo'){openHomeGuide();return;}subjectFormat='';state.activeModule='map';renderActiveStage();}
+      function moveTeachItem(step){const d=getLesson(lessonId);const items=((d&&d.teach&&d.teach.items)||[]).filter(item=>item&&(item.en||item.kh||item.meaningEn||item.meaningKh));if(!items.length)return;teachItemIndex=Math.max(0,Math.min(items.length-1,teachItemIndex+step));renderActiveStage();}
+      function changeLessonFormat(value){if(!editDraft)return;syncEditorDraft();editDraft.format=value;if(!editDraft.teach)editDraft.teach=emptyTeach();if(itemFormat(value)&&(!Array.isArray(editDraft.teach.items)||!editDraft.teach.items.length))editDraft.teach.items=emptyTeach().items;renderActiveStage();}
+      function changeLessonModule(value){if(!editDraft)return;syncEditorDraft();editDraft.section=value;const formats=formatsFor(value);if(!formats.some(item=>item[0]===editDraft.format))editDraft.format=formats[0][0];renderActiveStage();}
+      function addTeachItem(){if(!editDraft)return;syncEditorDraft();if(!editDraft.teach)editDraft.teach=emptyTeach();editDraft.teach.items.push({en:'',kh:'',meaningEn:'',meaningKh:'',exampleEn:'',exampleKh:''});renderActiveStage();}
+      function editPractice(id,section){if(!hubIsTeacher()){showToast(T('Switch to Teacher view to edit lessons.','ប្តូរទៅទិដ្ឋភាពគ្រូដើម្បីកែប្រែមេរៀន។'));return;}if(section)state.activeSection=section;lessonId=id||'';editDraft=null;editCounts=null;editorOpenSection='matchPairs';state.activeModule='edit_practice';updateHeaderUI();renderActiveStage();}
+      function addQuizPractice(section){editPractice('',section||'quiz');}
+      let teachNotesOpen=false;
+      function toggleTeachNotes(){teachNotesOpen=!teachNotesOpen;renderActiveStage();}
       function setMode(m){mode=m;idx=0;flipped=false;matched=[];selected=null;order=shuffle((m==='match'||m==='drag')?cards().length:0);feedback='';quizAnswers=[];quizDone=false;blankStatus='';blankValue='';blankOptionIndex=-1;renderActiveStage();}
       function shuffleMatches(){const total=cards().length;if(total<2)return;const previous=order.slice();let next=shuffle(total);if(next.every((value,i)=>value===previous[i]))next.push(next.shift());order=next;matched=[];selected=null;feedback='';playSound('click');renderActiveStage();}
       function moveCard(n){const total=cards().length;if(!total)return;idx=n<0?Math.max(0,idx+n):(idx+n)%total;flipped=false;renderActiveStage();}
       function flipCard(){flipped=!flipped;const el=document.getElementById('flip-inner');if(el)el.classList.toggle('is-flipped',flipped);}
+      function backupReminder(){
+        return '<aside class="backup-reminder no-print"><p>'+E(T('Backup reminder: this work stays in this browser on this device. Use Download all before you clear the browser data.','ការរំលឹកបម្រុងទុក៖ ការងារនេះនៅក្នុងកម្មវិធីរុករកលើឧបករណ៍នេះ។ ប្រើ ទាញយកទាំងអស់ មុនពេលលុបទិន្នន័យកម្មវិធីរុករក។'))+'</p><button type="button" class="teach-btn" onclick="exportLessons(\'all\')">↓ '+E(T('Download all','ទាញយកទាំងអស់'))+'</button></aside>';
+      }
+      function printBoth(en, kh){
+        const left=String(en||'').trim(), right=String(kh||'').trim();
+        if(left&&right&&left!==right)return left+' / '+right;
+        return left||right;
+      }
+      function printImage(data){return typeof data==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(data)?'<img src="'+E(data)+'" alt="">':'';}
+      function showPrintSheet(html){
+        const sheet=document.getElementById('print-sheet');
+        if(!sheet)return;
+        sheet.hidden=false;
+        sheet.innerHTML='<article class="print-sheet-page">'+html+'</article>';
+        document.body.classList.add('printing-sheet');
+        const finish=()=>{document.body.classList.remove('printing-sheet');sheet.hidden=true;sheet.innerHTML='';window.removeEventListener('afterprint',finish);};
+        window.addEventListener('afterprint',finish);
+        window.print();
+      }
+      function printLessonRecord(id, section){
+        const lesson=getLesson(id, section||state.activeSection);
+        if(!lesson){showToast(T('This lesson is not ready to print.','មេរៀននេះមិនទាន់អាចបោះពុម្ពបានទេ។'));return;}
+        const title=printBoth(lesson.en, lesson.kh)||T('Lesson','មេរៀន');
+        let html='<h1>'+E(title)+'</h1>';
+        const format=lesson.format||((lesson.pairs||[]).length?'flashcards':'');
+        if(format)html+='<p>'+E(formatLabel(format))+'</p>';
+        const pairs=listPairs(lesson,'cards');
+        if(pairs.length){
+          html+='<h2>'+E(T('Flashcards','កាត'))+'</h2><ol>'+pairs.map(pair=>'<li>'+printImage(pair[4])+'<p><strong>'+E(T('Front','ម្ខាងមុខ'))+':</strong> '+E(printBoth(pair[0], pair[2]))+'</p><p><strong>'+E(T('Back','ម្ខាងក្រោយ'))+':</strong> '+E(printBoth(pair[1], pair[3]))+'</p></li>').join('')+'</ol>';
+        }
+        const teach=lesson.teach||{};
+        if(format&&format!=='flashcards'){
+          const items=(teach.items||[]).filter(item=>item&&(item.en||item.kh||item.meaningEn||item.meaningKh));
+          if(items.length)html+='<h2>'+E(T('Lesson items','ធាតុមេរៀន'))+'</h2><ol>'+items.map(item=>'<li><p>'+E(printBoth(item.en, item.kh))+'</p><p>'+E(printBoth(item.meaningEn, item.meaningKh))+'</p>'+(item.exampleEn||item.exampleKh?'<p>'+E(printBoth(item.exampleEn, item.exampleKh))+'</p>':'')+'</li>').join('')+'</ol>';
+          const body=printBoth(teach.bodyEn, teach.bodyKh), detail=printBoth(teach.detailEn, teach.detailKh);
+          if(body)html+='<p>'+E(body)+'</p>';
+          if(detail)html+='<p>'+E(detail)+'</p>';
+          const notes=printBoth(teach.answerEn, teach.answerKh);
+          if(notes)html+='<h2>'+E(T('Teacher notes','កំណត់ចំណាំគ្រូ'))+'</h2><p>'+E(notes)+'</p>';
+        }
+        if(!pairs.length&&format==='flashcards')html+='<p>'+E(T('This lesson has no flashcards yet.','មេរៀននេះមិនទាន់មានកាតទេ។'))+'</p>';
+        showPrintSheet(html);
+      }
+      function printQuizRecord(id, section){
+        const lesson=getLesson(id, section||state.activeSection);
+        if(!lesson){showToast(T('This quiz is not ready to print.','សំណួរនេះមិនទាន់អាចបោះពុម្ពបានទេ។'));return;}
+        const title=printBoth(lesson.en, lesson.kh)||T('Quiz','សំណួរ');
+        let html='<h1>'+E(title)+'</h1>';
+        const matches=listPairs(lesson,'match');
+        if(matches.length)html+='<h2>'+E(T('Line matching','ផ្គូផ្គងបន្ទាត់'))+'</h2><ol>'+matches.map(pair=>'<li>'+printImage(pair[4])+E(printBoth(pair[0], pair[2]))+' — '+E(printBoth(pair[1], pair[3]))+'</li>').join('')+'</ol>';
+        const blanks=blankItems(lesson);
+        if(blanks.length)html+='<h2>'+E(T('Fill in the blank','បំពេញចន្លោះ'))+'</h2><ol>'+blanks.map(item=>'<li>'+printImage(item[4])+'<p>'+E(printBoth(item[0], item[2]))+'</p><p><strong>'+E(T('Answer','ចម្លើយ'))+':</strong> '+E(printBoth(item[1], item[3]))+'</p></li>').join('')+'</ol>';
+        const quiz=questions(lesson);
+        if(quiz.length)html+='<h2>'+E(T('Quiz','សំណួរ'))+'</h2><ol>'+quiz.map(q=>'<li>'+printImage(q[8])+'<p>'+E(printBoth(q[0], q[1]))+'</p><ol type="A"><li>'+E(printBoth(q[2], q[3]))+'</li><li>'+E(printBoth(q[4], q[5]))+'</li><li>'+E(printBoth(q[6], q[7]))+'</li></ol><p><strong>'+E(T('Answer','ចម្លើយ'))+':</strong> '+E(printBoth(q[2], q[3]))+'</p></li>').join('')+'</ol>';
+        if(!matches.length&&!blanks.length&&!quiz.length)html+='<p>'+E(T('This quiz still needs questions.','សំណួរនេះនៅត្រូវការសំណួរ។'))+'</p>';
+        showPrintSheet(html);
+      }
+      function printSavedLesson(){printLessonRecord(savedLessonId, savedLessonModule||state.activeSection);}
+      function printSavedQuiz(){printQuizRecord(savedQuizId, savedQuizSection||'quiz');}
+      function printOpenLesson(){printLessonRecord(lessonId, state.activeSection);}
+      function printOpenQuiz(){printQuizRecord(lessonId, state.activeSection);}
       function pickItem(i){if(matched.includes(i))return;selected=i;feedback='';renderActiveStage();}
-      function dropItem(i,ev){if(ev){ev.preventDefault();const data=ev.dataTransfer.getData('text/plain');if(data!=='')selected=Number(data);}if(selected===null||matched.includes(i))return;if(selected===i){matched.push(i);selected=null;feedback='good';playSound('pop');triggerKiriReaction('good');}else{feedback='try';playSound('click');triggerKiriReaction('bad');}renderActiveStage();}
+      function dropItem(i,ev){if(ev){ev.preventDefault();const data=ev.dataTransfer.getData('text/plain');if(data!=='')selected=Number(data);}if(selected===null||matched.includes(i))return;if(selected===i){matched.push(i);selected=null;feedback='good';playSound('pop');triggerKiriReaction('good');if(typeof window.haloJudge==='function')window.haloJudge(true);}else{feedback='try';playSound('click');triggerKiriReaction('bad');if(typeof window.haloJudge==='function')window.haloJudge(false);}renderActiveStage();}
       function beginDrag(i,ev){if(matched.includes(i)){ev.preventDefault();return;}selected=i;ev.dataTransfer.setData('text/plain',String(i));ev.dataTransfer.effectAllowed='move';}
       function showLines(){const area=document.getElementById('match-box'),svg=document.getElementById('match-lines');if(!area||!svg)return;const r=area.getBoundingClientRect();svg.setAttribute('viewBox',`0 0 ${r.width} ${r.height}`);svg.innerHTML=matched.map(i=>{const a=area.querySelector(`[data-left="${i}"]`),b=area.querySelector(`[data-right="${i}"]`);if(!a||!b)return '';const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return `<line x1="${x.right-r.left}" y1="${x.top+x.height/2-r.top}" x2="${y.left-r.left}" y2="${y.top+y.height/2-r.top}" stroke="#10b981" stroke-width="3"/>`;}).join('');}
       function typingTarget(p){const word=p[0]||p[2]||'',lev=state.activeSection==='tech'?1:normalizeLvl(state.currentLevel);if(lev===1)return word.trim().split(/\s+/)[0];if(lev===2)return 'I can learn about '+word.toLowerCase();return 'Today, I learned about '+word.toLowerCase()+'.';}
-      function checkTyping(){const target=typingTarget(cards()[idx]),v=document.getElementById('typing-answer').value.trim(),correct=normalizeLvl(state.currentLevel)===3?v===target:v.toLocaleLowerCase()===target.toLocaleLowerCase();document.getElementById('typing-result').textContent=correct?T('Correct!','ត្រឹមត្រូវ!'):T('Try again. Check the letters and punctuation.','សូមព្យាយាមម្តងទៀត។ ពិនិត្យអក្សរ និងសញ្ញាវណ្ណយុត្តិ។');}
-      function quizChoice(i){if(quizAnswers[idx]!==undefined)return;quizAnswers[idx]=i;triggerKiriReaction(i===0?'good':'bad');renderActiveStage();}
-      function quizNext(){if(quizAnswers[idx]===undefined)return;if(idx===questions(getLesson(lessonId)).length-1){quizDone=true;completeIsland(lessonId);}else idx++;renderActiveStage();}
+      function checkTyping(){const target=typingTarget(cards()[idx]),v=document.getElementById('typing-answer').value.trim(),correct=normalizeLvl(state.currentLevel)===3?v===target:v.toLocaleLowerCase()===target.toLocaleLowerCase();document.getElementById('typing-result').textContent=correct?T('Correct!','ត្រឹមត្រូវ!'):T('Try again. Check the letters and punctuation.','សូមព្យាយាមម្តងទៀត។ ពិនិត្យអក្សរ និងសញ្ញាវណ្ណយុត្តិ។');if(typeof window.haloJudge==='function')window.haloJudge(correct);}
+      function quizChoice(i){if(quizAnswers[idx]!==undefined)return;quizAnswers[idx]=i;triggerKiriReaction(i===0?'good':'bad');if(typeof window.haloJudge==='function')window.haloJudge(i===0);renderActiveStage();}
+      function quizNext(){if(quizAnswers[idx]===undefined)return;if(idx===questions(getLesson(lessonId)).length-1){quizDone=true;completeIsland(lessonId);const total=questions(getLesson(lessonId)).length;const score=quizAnswers.reduce((n,a)=>n+(a===0?1:0),0);if(typeof window.recordHubProgress==='function')window.recordHubProgress({section:state.activeSection,level:normalizeLvl(state.currentLevel),topicId:lessonId,title:T(getLesson(lessonId).en,getLesson(lessonId).kh),score,total});}else idx++;renderActiveStage();}
       let blankStatus='',blankValue='',blankOptionOrder=[],blankOptionIndex=-1;
       function blankOptions(d){
         const items=blankItems(d), item=items[idx], options=[{en:item[1]||'',kh:item[3]||'',correct:true}];
@@ -4663,15 +5213,46 @@
         if(options.length<2)add('Not sure yet','មិនទាន់ដឹងទេ');
         return options;
       }
-      function checkBlank(i){const options=blankOptions(getLesson(lessonId));if(blankStatus==='correct'||!options[i])return;blankStatus=options[i].correct?'correct':'try';blankValue=String(i);playSound(blankStatus==='correct'?'pop':'click');triggerKiriReaction(blankStatus==='correct'?'good':'bad');renderActiveStage();}
+      function checkBlank(i){const options=blankOptions(getLesson(lessonId));if(blankStatus==='correct'||!options[i])return;blankStatus=options[i].correct?'correct':'try';blankValue=String(i);playSound(blankStatus==='correct'?'pop':'click');triggerKiriReaction(blankStatus==='correct'?'good':'bad');if(typeof window.haloJudge==='function')window.haloJudge(blankStatus==='correct');renderActiveStage();}
       function moveBlank(n){const total=blankItems(getLesson(lessonId)).length;if(!total)return;idx=Math.max(0,Math.min(total-1,idx+n));blankStatus='';blankValue='';blankOptionIndex=-1;renderActiveStage();}
       let editDraft=null, editCounts=null, editorOpenSection='pairs';
       const editorKeys=['pairs','matchPairs','blanks','quiz'];
-      function editLesson(id){lessonId=id||'';editDraft=null;editCounts=null;editorOpenSection='pairs';state.activeModule='edit_lesson';renderActiveStage();}
+      function moduleChoices(){return ['english','khmer','maths','tech','hygiene',...customSubjects.map(subject=>subject.id)].filter(id=>SEC[id]&&!removedModules.has(id));}
+      function actionMenu(label, items){return '<div class="action-menu"><button type="button" class="action-menu-button" aria-label="'+E(label)+'" title="'+E(label)+'" aria-haspopup="true" onclick="event.stopPropagation();toggleActionMenu(this)">⋯</button><div class="action-menu-list" hidden>'+items.map(item=>'<button type="button" onclick="'+item[1]+'">'+E(item[0])+'</button>').join('')+'</div></div>';}
+      function lessonActionRow(editCall, uploadCall, downloadCall, deleteCall){return '<div class="lesson-action-row"><button type="button" class="teach-btn" onclick="'+editCall+'">'+E(T('Edit lesson','កែប្រែមេរៀន'))+'</button><button type="button" class="teach-btn" onclick="'+uploadCall+'">'+E(T('Upload lesson','បញ្ចូលមេរៀន'))+'</button><button type="button" class="teach-btn" onclick="'+downloadCall+'">'+E(T('Download lesson','ទាញយកមេរៀន'))+'</button><button type="button" class="teach-btn lesson-delete" onclick="'+deleteCall+'">'+E(T('Delete lesson','លុបមេរៀន'))+'</button></div>';}
+      function closeActionMenus(){document.querySelectorAll('.action-menu-list').forEach(menu=>{menu.hidden=true;});}
+      function toggleActionMenu(button){const list=button.nextElementSibling;const open=list&&list.hidden;closeActionMenus();if(list)list.hidden=!open;}
+      document.addEventListener('click',event=>{if(event.target.closest('.action-menu-list button'))closeActionMenus();else if(!event.target.closest('.action-menu,.create-lesson-split'))closeActionMenus();});
+      function openLessonTypePicker(){if(!state.activeSection){showToast(T('Open a module first.','បើកមុខវិជ្ជាជាមុនសិន។'));return;}lessonId='';pendingLessonFormat='';editDraft=null;state.activeModule='lesson_type';renderActiveStage();}
+      function chooseLessonType(format){editLesson('', format);}
+      function downloadLesson(id){lessonId=id;exportLessons('lesson');}
+      function uploadLesson(id){if(id)lessonId=id;chooseLessonFile('lesson');}
+      function downloadSelectedModule(){
+        if(!state.activeSection||!SEC[state.activeSection]||removedModules.has(state.activeSection)){showToast(T('Open a module first, then download it.','បើកមុខវិជ្ជាជាមុនសិន រួចទាញយកវា។'));return;}
+        exportLessons('module');
+      }
+      function downloadSubjectLesson(){
+        const ids=subjectLessons();
+        if(!ids.length){showToast(T('This module has no lesson to download yet.','មុខវិជ្ជានេះមិនទាន់មានមេរៀនសម្រាប់ទាញយកទេ។'));return;}
+        if(ids.length===1){downloadLesson(ids[0]);return;}
+        showToast(T('Use Download Lesson on the lesson you want.','ប្រើ ទាញយកមេរៀន នៅលើមេរៀនដែលអ្នកចង់បាន។'));
+      }
+      function editLesson(id, format){if(!hubIsTeacher()){showToast(T('Switch to Teacher view to edit lessons.','ប្តូរទៅទិដ្ឋភាពគ្រូដើម្បីកែប្រែមេរៀន។'));return;}if(!id&&!format){openLessonTypePicker();return;}lessonId=id||'';pendingLessonFormat=format||'';editDraft=null;editCounts=null;editorOpenSection='pairs';state.activeModule='edit_lesson';renderActiveStage();}
       function syncEditorDraft(){
         if(!editDraft)return;
         const en=document.getElementById('title-en'),kh=document.getElementById('title-kh');
         if(en)editDraft.en=en.value;if(kh)editDraft.kh=kh.value;
+        const format=document.getElementById('lesson-format');
+        if(format)editDraft.format=format.value;
+        const moduleSelect=document.getElementById('lesson-module');
+        if(moduleSelect)editDraft.section=moduleSelect.value;
+        if(!editDraft.teach)editDraft.teach=emptyTeach();
+        document.querySelectorAll('[data-teach-field]').forEach(el=>{editDraft.teach[el.dataset.teachField]=el.value;});
+        document.querySelectorAll('[data-teach-item]').forEach(el=>{
+          const row=Number(el.dataset.row), key=el.dataset.teachItem;
+          if(!editDraft.teach.items[row])editDraft.teach.items[row]={en:'',kh:'',meaningEn:'',meaningKh:'',exampleEn:'',exampleKh:''};
+          editDraft.teach.items[row][key]=el.value;
+        });
         document.querySelectorAll('[data-editor-field]').forEach(el=>{
           const key=el.dataset.editorField, row=Number(el.dataset.row), col=Number(el.dataset.col);
           if(editDraft[key]&&editDraft[key][row])editDraft[key][row][col]=el.value;
@@ -4683,8 +5264,22 @@
         const clone=a=>a.map(row=>row.slice());
         const cloneBlanks=a=>a.map(row=>Array.from({length:9},(_,i)=>row[i]||''));
         const blank=(n,width)=>Array.from({length:n},()=>Array(width).fill(''));
-        editDraft=d?{en:d.en,kh:d.kh,pairs:clone(d.pairs||[]),matchPairs:clone(d.matchPairs===undefined?(d.pairs||[]):d.matchPairs),dragPairs:clone(d.dragPairs===undefined?(d.pairs||[]):d.dragPairs),blanks:cloneBlanks(Array.isArray(d.blanks)?d.blanks:defaultBlanks(d)),quiz:clone(Array.isArray(d.quiz)?d.quiz:defaultQuestions(d))}:{en:'',kh:'',pairs:blank(1,4),matchPairs:[],dragPairs:[],blanks:[],quiz:[]};
+        const fallbackFormat=(d&&d.format)||((d&&(d.pairs||[]).length)?'flashcards':(pendingLessonFormat||formatsFor(state.activeSection)[0][0]));
+        editDraft=d?{en:d.en,kh:d.kh,section:d.section||state.activeSection,format:fallbackFormat,teach:Object.assign(emptyTeach(),d.teach||{},{items:((d.teach&&d.teach.items)||emptyTeach().items).map(item=>Object.assign({en:'',kh:'',meaningEn:'',meaningKh:'',exampleEn:'',exampleKh:''},item))}),pairs:clone(d.pairs||[]),matchPairs:clone(Array.isArray(d.matchPairs)?d.matchPairs:[]),dragPairs:clone(d.dragPairs===undefined?(d.pairs||[]):d.dragPairs),blanks:cloneBlanks(Array.isArray(d.blanks)?d.blanks:[]),quiz:clone(Array.isArray(d.quiz)?d.quiz:[])}:{en:'',kh:'',section:state.activeSection,format:pendingLessonFormat||formatsFor(state.activeSection)[0][0],teach:emptyTeach(),pairs:blank(4,4),matchPairs:[],dragPairs:[],blanks:[],quiz:[]};
+        pendingLessonFormat='';
+        if(!Array.isArray(editDraft.teach.items)||!editDraft.teach.items.length)editDraft.teach.items=emptyTeach().items;
         editCounts=Object.fromEntries(editorKeys.map(key=>[key,editDraft[key].length]));
+        teachItemCount=Math.max(1,editDraft.teach.items.length);
+      }
+      function resizeTeachItems(){
+        if(!editDraft)return;
+        syncEditorDraft();
+        const el=document.getElementById('count-teach-items'),n=Number(el&&el.value);
+        if(!Number.isSafeInteger(n)||n<1){document.getElementById('edit-error').textContent=T('Enter a whole number of one or more.','សូមបញ្ចូលចំនួនគត់មួយ ឬច្រើនជាងនេះ។');return;}
+        if(!editDraft.teach)editDraft.teach=emptyTeach();
+        if(!Array.isArray(editDraft.teach.items))editDraft.teach.items=[];
+        while(editDraft.teach.items.length<n)editDraft.teach.items.push({en:'',kh:'',meaningEn:'',meaningKh:'',exampleEn:'',exampleKh:''});
+        teachItemCount=n;renderActiveStage();
       }
       function resizeActivity(key){
         if(!editorKeys.includes(key))return;
@@ -4724,7 +5319,7 @@
       function lessonImage(data,alt){return typeof data==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(data)?'<img class="lesson-image" src="'+E(data)+'" alt="'+E(alt)+'">':'';}
       function editorRender(stage){
         initEditorDraft();
-        const back=lessonId?'openLesson(lessonIdForEdit())':'backTopics()';
+        const back=state.activeModule==='edit_practice'?'backFromQuiz()':lessonId?'openLesson(lessonIdForEdit())':'backTopics()';
         const editingCustomLevel=state.activeSection.startsWith('custom_subject_')&&hasLevels(state.activeSection);
         const levelNote=editingCustomLevel?'<p class="teach-note">'+T('Editing Level '+normalizeLvl(state.currentLevel)+'. Changes are saved to this level.','កំពុងកែប្រែកម្រិត '+normalizeLvl(state.currentLevel)+'។ ការកែប្រែនឹងរក្សាទុកក្នុងកម្រិតនេះ។')+'</p>':'';
         const pairLabels=[T('English word or prompt','ពាក្យ ឬសំណួរអង់គ្លេស'),T('English meaning or answer','អត្ថន័យ ឬចម្លើយអង់គ្លេស'),T('Khmer word or prompt','ពាក្យ ឬសំណួរខ្មែរ'),T('Khmer meaning or answer','អត្ថន័យ ឬចម្លើយខ្មែរ')];
@@ -4736,27 +5331,70 @@
           const rows=editDraft[key].slice(0,count).map((row,i)=>{const photo=row[key==='quiz'?8:4];return '<fieldset class="editor-item"><legend>'+T('Item','ធាតុ')+' '+(i+1)+'</legend><div class="editor-grid">'+rowLabels.map((label,col)=>{const slot=key==='blanks'&&col>=4?col+1:col;return '<label class="editor-field">'+E(label)+'<input data-editor-field="'+key+'" data-row="'+i+'" data-col="'+slot+'" value="'+E(row[slot])+'"></label>';}).join('')+'</div><div class="image-upload"><label>'+T('Picture (optional)','រូបភាព (អាចមិនបន្ថែម)')+'<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="uploadItemImage(this,\''+key+'\','+i+')"></label>'+(photo?lessonImage(photo,T('Selected picture','រូបភាពដែលបានជ្រើសរើស'))+'<button type="button" class="teach-btn image-remove" onclick="removeItemImage(\''+key+'\','+i+')">'+T('Remove picture','លុបរូបភាព')+'</button>':'')+'</div></fieldset>';}).join('');
           return '<details class="editor-section" '+(editorOpenSection===key?'open':'')+'><summary>'+E(labels[key])+' <span class="editor-count">'+count+'</span></summary><div class="editor-section-content"><label for="count-'+key+'">'+T('Number of items','ចំនួនធាតុ')+'</label><div class="editor-count-control"><input id="count-'+key+'" type="number" min="0" step="1" value="'+count+'"><button type="button" class="teach-btn" onclick="resizeActivity(\''+key+'\')">'+T('Apply number','អនុវត្តចំនួន')+'</button></div><p class="teach-muted">'+T('Use 0 to hide this activity. You can enter any whole number.','ប្រើ ០ ដើម្បីលាក់សកម្មភាពនេះ។ អ្នកអាចបញ្ចូលចំនួនគត់ណាមួយ។')+'</p>'+rows+'</div></details>';
         }
-        stage.innerHTML='<section class="teach-shell"><button type="button" class="teach-btn" onclick="'+back+'">← '+T('Back','ត្រឡប់')+'</button><h2>'+T(lessonId?'Edit lesson':'Add lesson',lessonId?'កែប្រែមេរៀន':'បន្ថែមមេរៀន')+'</h2>'+levelNote+'<p>'+T('Add a title and fill in only the activities you want to teach. Blank items are skipped. You can add more activities later. Use English, Khmer or both.','បញ្ចូលចំណងជើង និងបំពេញតែសកម្មភាពដែលអ្នកចង់បង្រៀន។ ធាតុទទេនឹងមិនត្រូវរក្សាទុកទេ។ អ្នកអាចបន្ថែមសកម្មភាពនៅពេលក្រោយ។ ប្រើភាសាអង់គ្លេស ខ្មែរ ឬទាំងពីរ។')+'</p><form id="lesson-editor" class="teach-form" novalidate><div class="editor-grid"><label class="editor-field">'+T('Title in English (optional)','ចំណងជើងជាភាសាអង់គ្លេស (អាចមិនបំពេញ)')+'<input id="title-en" value="'+E(editDraft.en)+'"></label><label class="editor-field">'+T('Title in Khmer (optional)','ចំណងជើងជាភាសាខ្មែរ (អាចមិនបំពេញ)')+'<input id="title-kh" value="'+E(editDraft.kh)+'"></label></div>'+editorKeys.map(activity).join('')+'<p id="edit-error" class="teach-feedback teach-error" role="alert"></p><button type="button" id="save-lesson-button" class="teach-btn teach-primary">'+T('Save lesson','រក្សាទុកមេរៀន')+'</button><p class="teach-muted">'+T('Changes are saved in this browser on this device.','ការកែប្រែត្រូវបានរក្សាទុកក្នុងកម្មវិធីរុករកលើឧបករណ៍នេះ។')+'</p></form></section>';
+        const practiceEditor=state.activeModule==='edit_practice';
+        const practiceTitle=practiceEditor?(lessonId?T('Edit quiz','កែប្រែសំណួរ'):T('Create quiz','បង្កើតសំណួរ')):'';
+        const format=editDraft.format||'flashcards';
+        const labelsNow=teachLabels(format);
+        const itemNames=format==='practice'?[T('Problem in English','ចំណោទជាភាសាអង់គ្លេស'),T('Problem in Khmer','ចំណោទជាភាសាខ្មែរ'),T('Answer in English','ចម្លើយជាភាសាអង់គ្លេស'),T('Answer in Khmer','ចម្លើយជាភាសាខ្មែរ')]:format==='labelled'?[T('Part in English','ផ្នែកជាភាសាអង់គ្លេស'),T('Part in Khmer','ផ្នែកជាភាសាខ្មែរ'),T('What it does in English','អ្វីដែលវាធ្វើជាភាសាអង់គ្លេស'),T('What it does in Khmer','អ្វីដែលវាធ្វើជាភាសាខ្មែរ')]:[T('Word in English','ពាក្យជាភាសាអង់គ្លេស'),T('Word in Khmer','ពាក្យជាភាសាខ្មែរ'),T('Meaning in English','អត្ថន័យជាភាសាអង់គ្លេស'),T('Meaning in Khmer','អត្ថន័យជាភាសាខ្មែរ'),T('Example sentence in English','ប្រយោគឧទាហរណ៍ជាភាសាអង់គ្លេស'),T('Example sentence in Khmer','ប្រយោគឧទាហរណ៍ជាភាសាខ្មែរ')];
+        const itemKeys=format==='words'?['en','kh','meaningEn','meaningKh','exampleEn','exampleKh']:['en','kh','meaningEn','meaningKh'];
+        const teachForm=itemFormat(format)?'<label for="count-teach-items">'+T('Number of items','ចំនួនធាតុ')+'</label><div class="editor-count-control"><input id="count-teach-items" type="number" min="1" step="1" value="'+teachItemCount+'"><button type="button" class="teach-btn" onclick="resizeTeachItems()">'+T('Apply number','អនុវត្តចំនួន')+'</button></div><p class="teach-muted">'+T('Choose how many items this lesson needs, then fill each one.','ជ្រើសចំនួនធាតុដែលមេរៀននេះត្រូវការ រួចបំពេញធាតុនីមួយៗ។')+'</p><div class="teach-item-list">'+editDraft.teach.items.slice(0,teachItemCount).map((item,i)=>'<fieldset class="editor-item"><legend>'+T('Item','ធាតុ')+' '+(i+1)+'</legend><div class="editor-grid">'+itemKeys.map((key,col)=>'<label class="editor-field">'+E(itemNames[col])+'<input data-teach-item="'+key+'" data-row="'+i+'" value="'+E(item[key]||'')+'"></label>').join('')+'</div></fieldset>').join('')+'</div>':'<div class="editor-grid teach-fields"><label class="editor-field">'+E(labelsNow.body)+'<textarea data-teach-field="bodyEn" rows="4">'+E(editDraft.teach.bodyEn||'')+'</textarea></label><label class="editor-field">'+E(labelsNow.bodyKh)+'<textarea data-teach-field="bodyKh" rows="4">'+E(editDraft.teach.bodyKh||'')+'</textarea></label><label class="editor-field">'+E(labelsNow.detail)+'<textarea data-teach-field="detailEn" rows="4">'+E(editDraft.teach.detailEn||'')+'</textarea></label><label class="editor-field">'+E(labelsNow.detailKh)+'<textarea data-teach-field="detailKh" rows="4">'+E(editDraft.teach.detailKh||'')+'</textarea></label><label class="editor-field">'+E(labelsNow.answer)+'<textarea data-teach-field="answerEn" rows="3">'+E(editDraft.teach.answerEn||'')+'</textarea></label><label class="editor-field">'+E(labelsNow.answerKh)+'<textarea data-teach-field="answerKh" rows="3">'+E(editDraft.teach.answerKh||'')+'</textarea></label></div>';
+        const lessonSection=editDraft.section||state.activeSection;
+        const moduleField=practiceEditor?'':'<label class="editor-field">'+T('Module','មុខវិជ្ជា')+'<select id="lesson-module" onchange="changeLessonModule(this.value)">'+moduleChoices().map(id=>'<option value="'+id+'"'+(lessonSection===id?' selected':'')+'>'+E(T(SEC[id][0],SEC[id][1]))+'</option>').join('')+'</select></label>';
+        const formatField='<label class="editor-field">'+T('Lesson type','ប្រភេទមេរៀន')+'<select id="lesson-format" onchange="changeLessonFormat(this.value)">'+formatsFor(lessonSection).map(item=>'<option value="'+item[0]+'"'+(format===item[0]?' selected':'')+'>'+E(T(item[1],item[2]))+'</option>').join('')+'</select></label>';
+        const lessonBody=practiceEditor?['matchPairs','blanks','quiz'].map(activity).join(''):(moduleField+formatField+(format==='flashcards'?activity('pairs'):teachForm));
+        stage.innerHTML='<section class="teach-shell"><button type="button" class="teach-btn" onclick="'+back+'">← '+T('Back','ត្រឡប់')+'</button><h2>'+(practiceEditor?practiceTitle:T(lessonId?'Edit lesson':'Add lesson',lessonId?'កែប្រែមេរៀន':'បន្ថែមមេរៀន'))+'</h2>'+levelNote+'<p>'+T(practiceEditor?'Write the quiz yourself. Nothing is filled in for you.':'Choose a lesson type, including Flashcards, then write the content in English, Khmer, or both. Matching, fill-in-the-blank and quizzes are added later in Quiz.',practiceEditor?'សរសេរសំណួរដោយខ្លួនឯង។ គ្មានអ្វីត្រូវបានបំពេញជាមុនទេ។':'ជ្រើសប្រភេទមេរៀន រួមទាំងកាត រួចសរសេរមាតិកាជាភាសាអង់គ្លេស ខ្មែរ ឬទាំងពីរ។ ការផ្គូផ្គង បំពេញចន្លោះ និងសំណួរ ត្រូវបន្ថែមនៅផ្នែកសំណួរ។')+'</p><form id="lesson-editor" class="teach-form" novalidate><div class="editor-grid"><label class="editor-field">'+T('Title in English (optional)','ចំណងជើងជាភាសាអង់គ្លេស (អាចមិនបំពេញ)')+'<input id="title-en" value="'+E(editDraft.en)+'"></label><label class="editor-field">'+T('Title in Khmer (optional)','ចំណងជើងជាភាសាខ្មែរ (អាចមិនបំពេញ)')+'<input id="title-kh" value="'+E(editDraft.kh)+'"></label></div>'+lessonBody+'<p id="edit-error" class="teach-feedback teach-error" role="alert"></p><button type="button" id="save-lesson-button" class="teach-btn teach-primary">'+T(practiceEditor?'Save quiz':'Save lesson',practiceEditor?'រក្សាទុកសំណួរ':'រក្សាទុកមេរៀន')+'</button><p class="teach-muted">'+T('Changes are saved in this browser on this device.','ការកែប្រែត្រូវបានរក្សាទុកក្នុងកម្មវិធីរុករកលើឧបករណ៍នេះ។')+'</p></form></section>';
         const editorForm=document.getElementById('lesson-editor'),saveButton=document.getElementById('save-lesson-button');
         if(editorForm)editorForm.addEventListener('submit',saveLesson);
         if(saveButton)saveButton.addEventListener('click',saveLesson);
       }
       async function saveLesson(e){
         if(e)e.preventDefault();if(lessonSaveBusy)return;if(pendingImageUploads){imageMessage(T('Please wait for your picture to finish loading.','សូមរង់ចាំរូបភាពផ្ទុករួចរាល់។'));return;}syncEditorDraft();
-        let en=editDraft.en.trim(),kh=editDraft.kh.trim();if(!en&&!kh){if(km())kh='មេរៀនថ្មី';else en='New lesson';}
+        let en=editDraft.en.trim(),kh=editDraft.kh.trim();if(!en&&!kh){if(state.activeModule==='edit_practice'){if(km())kh='សំណួរថ្មី';else en='New quiz';}else if(km())kh='មេរៀនថ្មី';else en='New lesson';}
         const out={};for(const key of editorKeys)out[key]=editDraft[key].slice(0,editCounts[key]).map(row=>row.map(v=>v.trim())).filter(row=>row.some(Boolean));
         const lvl=normalizeLvl(state.currentLevel),id=lessonId||('custom_'+Date.now()+'_'+Math.random().toString(36).slice(2,7));
+        const lessonSection=state.activeModule==='edit_practice'?state.activeSection:(editDraft.section||state.activeSection);
         const key=lessonStorageKey(id, lvl);
-        const previous=editData[key];editData[key]={en,kh,pairs:out.pairs,matchPairs:out.matchPairs,dragPairs:editDraft.dragPairs.map(row=>row.slice()),blanks:out.blanks,quiz:out.quiz,section:state.activeSection,level:lvl};
+        const previous=editData[key];
+        const kept=lessonId?getLesson(lessonId):null;
+        const format=editDraft.format||'flashcards';
+        let pairs=out.pairs;
+        if(state.activeModule==='edit_practice')pairs=(kept&&Array.isArray(kept.pairs))?kept.pairs:[];
+        else if(format!=='flashcards')pairs=(format==='words'||format==='labelled'||format==='practice')?(editDraft.teach.items||[]).filter(item=>item&&(item.en||item.kh)&&(item.meaningEn||item.meaningKh)).map(item=>[item.en||'',item.meaningEn||'',item.kh||'',item.meaningKh||'']):((kept&&kept.pairs)||[]);
+        const teach=state.activeModule==='edit_practice'?((kept&&kept.teach)||editDraft.teach||emptyTeach()):Object.assign({},editDraft.teach||emptyTeach(),{items:((editDraft.teach&&editDraft.teach.items)||[]).slice(0,itemFormat(format)?teachItemCount:((editDraft.teach&&editDraft.teach.items)||[]).length)});
+        const record={en,kh,format:state.activeModule==='edit_practice'?((kept&&kept.format)||format):format,teach,pairs,section:lessonSection,level:lvl};
+        if(state.activeModule==='edit_practice'){record.matchPairs=out.matchPairs;record.blanks=out.blanks;record.quiz=out.quiz;record.quizOwned=true;if(kept&&kept.dragPairs)record.dragPairs=kept.dragPairs;if(kept&&kept.quizOnly)record.quizOnly=true;if(!kept)record.quizOnly=true;}
+        else{
+          if(kept&&Array.isArray(kept.matchPairs))record.matchPairs=kept.matchPairs;
+          if(kept&&Array.isArray(kept.blanks))record.blanks=kept.blanks;
+          if(kept&&Array.isArray(kept.quiz))record.quiz=kept.quiz;
+          if(kept&&kept.dragPairs)record.dragPairs=kept.dragPairs;
+          if(kept&&kept.quizOwned)record.quizOwned=true;
+          if(kept&&kept.quizOnly)record.quizOnly=true;
+        }
+        editData[key]=record;
         lessonSaveBusy=true;
         const saveButton=document.getElementById('save-lesson-button');if(saveButton)saveButton.disabled=true;
         const saved=await saveEdits();lessonSaveBusy=false;if(saveButton)saveButton.disabled=false;
         if(saved){
-          editDraft=null;backTopics();
-          const stage=document.getElementById('active-stage');
-          const card=stage&&Array.from(stage.querySelectorAll('[data-open-lesson]')).find(el=>el.dataset.openLesson===id);
-          if(card){card.classList.add('saved-lesson-highlight');card.focus({preventScroll:true});card.scrollIntoView({block:'nearest',behavior:'smooth'});}
-          showToast(T('Lesson saved!','បានរក្សាទុកមេរៀន!'));
+          const quizSaved=state.activeModule==='edit_practice';
+          editDraft=null;
+          if(quizSaved){
+            savedQuizId=id;
+            savedQuizSection=lessonSection||'quiz';
+            state.activeSection='';
+            state.activeModule='quiz_saved';
+            updateHeaderUI();
+            renderActiveStage();
+          }else{
+            savedLessonModule=lessonSection;
+            savedLessonId=id;
+            state.activeSection=lessonSection;
+            state.activeModule='lesson_saved';
+            updateHeaderUI();
+            renderActiveStage();
+          }
+          refreshSubjectMenu();
+          showToast(quizSaved?T('Quiz saved!','បានរក្សាទុកសំណួរ!'):T('Lesson saved!','បានរក្សាទុកមេរៀន!'));
         }else{
           if(previous===undefined)delete editData[key];else editData[key]=previous;
           imageMessage(T('Could not save on this browser. Storage may be full or blocked. Your changes are still here; try fewer pictures or open the file directly on your computer.','មិនអាចរក្សាទុកក្នុងកម្មវិធីរុករកនេះបានទេ។ ទំហំអាចពេញ ឬត្រូវបានរារាំង។ ការកែប្រែនៅតែមាននៅទីនេះ។ សូមសាកល្បងកាត់បន្ថយរូបភាព ឬបើកឯកសារដោយផ្ទាល់លើកុំព្យូទ័រ។'));
@@ -4770,7 +5408,7 @@
         return Object.hasOwn(LESSONS, id) ? id + '@' + level : id;
       }
 
-      const builtinModules = ['english', 'maths', 'tech', 'hygiene'];
+      const builtinModules = ['english', 'khmer', 'maths', 'tech', 'hygiene'];
       const displayModule = id => ['boundaries', 'road'].includes(id) ? 'hygiene' : id;
 
       async function readLessonRecords() {
@@ -4801,8 +5439,144 @@
         return '<div class="teach-actions transfer-actions">' + download + upload + '</div>';
       }
 
-      function chooseLessonFile() {
+      function chooseLessonFile(kind) {
+        uploadKind = kind || 'any';
         if (!lessonSaveBusy) document.getElementById('lesson-backup-file').click();
+      }
+      function renderLessonTypePicker(stage){
+        const formats=formatsFor(state.activeSection);
+        stage.innerHTML='<section class="teach-shell subject-page"><button type="button" class="teach-btn" onclick="backTopics()">← '+T('Back','ត្រឡប់')+'</button><h2>'+T('What type of lesson would you like to create?','តើអ្នកចង់បង្កើតមេរៀនប្រភេទណា?')+'</h2><div class="lesson-type-grid">'+formats.map(item=>'<button type="button" class="lesson-type-choice" onclick="chooseLessonType(\''+item[0]+'\')"><strong>'+E(T(item[1],item[2]))+'</strong></button>').join('')+'</div></section>';
+      }
+      function renderLessonSaved(stage){
+        const lesson=getLesson(savedLessonId, savedLessonModule||state.activeSection);
+        stage.innerHTML='<section class="teach-shell subject-page"><h2>'+T('Lesson saved','បានរក្សាទុកមេរៀន')+'</h2><p class="teach-muted">'+E(lesson?T(lesson.en,lesson.kh):'')+'</p><div class="teach-actions"><button type="button" class="teach-btn teach-primary" onclick="returnToSavedModule()">'+T('Return to Module','ត្រឡប់ទៅមុខវិជ្ជា')+'</button><button type="button" class="teach-btn print-work" onclick="printSavedLesson()">'+T('Print lesson','បោះពុម្ពមេរៀន')+'</button><button type="button" class="teach-btn" onclick="openLessonTypePicker()">'+T('Create another lesson','បង្កើតមេរៀនមួយទៀត')+'</button></div>'+backupReminder()+'</section>';
+      }
+      function renderQuizSaved(stage){
+        const lesson=getLesson(savedQuizId, savedQuizSection||'quiz');
+        stage.innerHTML='<section class="teach-shell subject-page"><h2>'+T('Quiz saved','បានរក្សាទុកសំណួរ')+'</h2><p class="teach-muted">'+E(lesson?T(lesson.en,lesson.kh):'')+'</p><div class="teach-actions"><button type="button" class="teach-btn teach-primary" onclick="backFromQuiz()">'+T('Return to Quiz','ត្រឡប់ទៅសំណួរ')+'</button><button type="button" class="teach-btn print-work" onclick="printSavedQuiz()">'+T('Print quiz','បោះពុម្ពសំណួរ')+'</button><button type="button" class="teach-btn" onclick="addQuizPractice(\'quiz\')">'+T('Create another quiz','បង្កើតសំណួរមួយទៀត')+'</button></div>'+backupReminder()+'</section>';
+      }
+      function returnToSavedModule(){
+        state.activeSection=savedLessonModule||state.activeSection;
+        state.activeModule='map';
+        subjectFormat='';
+        saveState();
+        updateHeaderUI();
+        renderActiveStage();
+      }
+      function renderPlaceLesson(stage){
+        const options=moduleChoices().map(id=>'<option value="'+id+'"'+(state.activeSection===id?' selected':'')+'>'+E(T(SEC[id][0],SEC[id][1]))+'</option>').join('');
+        stage.innerHTML='<section class="teach-shell subject-page"><h2>'+T('Upload Lesson','បញ្ចូលមេរៀន')+'</h2><p class="teach-muted">'+T('Choose the module for this lesson, or create a new module.','ជ្រើសមុខវិជ្ជាសម្រាប់មេរៀននេះ ឬបង្កើតមុខវិជ្ជាថ្មី។')+'</p><label class="editor-field">'+T('Module','មុខវិជ្ជា')+'<select id="upload-lesson-module">'+options+'<option value="__new__">'+E(T('New module','មុខវិជ្ជាថ្មី'))+'</option></select></label><div class="teach-actions"><button type="button" class="teach-btn teach-primary" onclick="confirmLessonUpload()">'+T('Upload Lesson','បញ្ចូលមេរៀន')+'</button><button type="button" class="teach-btn" onclick="cancelLessonUpload()">'+T('Cancel','បោះបង់')+'</button></div></section>';
+      }
+      function cancelLessonUpload(){pendingLessonFile=null;uploadKind='any';backTopics();}
+      function createModuleRecord(en, kh, category){
+        const item={id:'custom_subject_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),en:en||'',kh:kh||'',icon:'📘',levels:false,category:category==='core'?'core':'elective'};
+        const updated=[...customSubjects,item];
+        localStorage.setItem(CUSTOM_SUBJECT_KEY,JSON.stringify(updated));
+        customSubjects=updated;SEC[item.id]=[item.en,item.kh,item.icon];if(!SECTION_IDS[item.id])SECTION_IDS[item.id]=[];
+        refreshSubjectMenu();
+        return item.id;
+      }
+      async function confirmLessonUpload(){
+        if(!pendingLessonFile||lessonSaveBusy)return;
+        const choice=document.getElementById('upload-lesson-module')?.value||state.activeSection;
+        if(!choice){showToast(T('Choose a module first.','សូមជ្រើសមុខវិជ្ជាជាមុនសិន។'));return;}
+        let target=choice;
+        if(choice==='__new__'){
+          const lesson=Object.values(pendingLessonFile.records)[0];
+          target=createModuleRecord((lesson&&lesson.en)||(lesson&&lesson.kh)||'Uploaded module', (lesson&&lesson.kh)||'', 'elective');
+        }
+        const data=pendingLessonFile;
+        pendingLessonFile=null;
+        uploadKind='any';
+        lessonSaveBusy=true;
+        try{await commitLessonImport(data, target);}
+        finally{lessonSaveBusy=false;}
+      }
+      async function commitLessonImport(data, targetSection){
+        const lesson=Object.values(data.records)[0];
+        const original=data.topic;
+        const existing=getLesson(original, targetSection);
+        const reuse=typeof original==='string'&&original.startsWith('custom_')&&(!existing||(existing.section||targetSection)===targetSection);
+        const id=reuse?original:'custom_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
+        const level=hasLevels(targetSection)?Number(data.level||1):1;
+        const key=lessonStorageKey(id, level);
+        data.scope='lesson';
+        data.section=targetSection;
+        data.topic=id;
+        data.level=level;
+        data.subjects=[];
+        data.records={[key]:{...lesson, section:targetSection, level}};
+        data.visibleTopics=[topicScope(targetSection, level)+id];
+        data.visibleModules=[targetSection];
+        data.hiddenModules=[];
+        data.hiddenTopics=[];
+        await applyBackup(data);
+      }
+
+      async function applyBackup(data) {
+        const previousRecords = editData;
+        let previousMetadata = [];
+        let committed = false;
+        try {
+          await lessonStorageReady;
+          if (!lessonDB || lessonStorageError) { alert(storageWarning()); return false; }
+          const byId = new Map(customSubjects.map(s => [s.id, s]));
+          if (data.scope !== 'lesson') {
+            for (const subject of data.subjects) byId.set(subject.id, subject);
+          }
+          const nextSubjects = [...byId.values()];
+          const nextModules = restoredVisibility(removedModules, data.visibleModules, data.hiddenModules);
+          for (const id of nextModules) {
+            if (['english', 'khmer', 'maths'].includes(id) || byId.get(id)?.category === 'core') nextModules.delete(id);
+          }
+          const nextTopics = restoredVisibility(removedTopics, data.visibleTopics, data.hiddenTopics);
+          const metadata = [[CUSTOM_SUBJECT_KEY, nextSubjects], [DELETED_MODULE_KEY, [...nextModules]],
+            [DELETED_TOPIC_KEY, [...nextTopics]]];
+          previousMetadata = metadata.map(([key]) => [key, localStorage.getItem(key)]);
+          for (const [key, value] of metadata) localStorage.setItem(key, JSON.stringify(value));
+          editData = Object.assign(Object.create(null), editData, data.records);
+          if (!await saveEdits()) throw new Error('Storage write failed');
+          committed = true;
+          customSubjects = nextSubjects;
+          removedModules = nextModules;
+          removedTopics = nextTopics;
+          for (const s of customSubjects) {
+            SEC[s.id] = [s.en, s.kh, s.icon];
+            SECTION_IDS[s.id] ??= [];
+          }
+          undoableTopics.clear();
+          refreshSubjectMenu();
+          if (data.scope !== 'all') {
+            closeModuleMenu();
+            if (data.section === 'quiz') openHubPage('quiz');
+            else selectSection(data.section);
+            if (data.scope === 'lesson') {
+              if (hasLevels(data.section) && data.level !== 1) selectLevel(data.level, true);
+              const restored = getLesson(data.topic, data.section, data.level);
+              if (lessonReady(restored)) openLesson(data.topic);
+              else editLesson(data.topic);
+            }
+          } else {
+            if (removedModules.has(state.activeSection)) state.activeSection = '';
+            state.activeModule = 'map';
+            saveState();
+            updateHeaderUI();
+            renderActiveStage();
+          }
+          if (data.scope === 'all' && data.classroom && typeof window.restoreHubClassroom==='function') window.restoreHubClassroom(data.classroom);
+          showToast(T('File restored.', 'បានស្ដារឯកសាររួចរាល់។'));
+          return true;
+        } catch (error) {
+          if (!committed) {
+            editData = previousRecords;
+            for (const [key, value] of previousMetadata) {
+              try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch {}
+            }
+          }
+          console.warn('Hub file could not be restored', error);
+          alert(T('Could not restore this file. Choose a JSON file downloaded from the Hub and check available storage. The saved file must contain valid Hub lessons or modules.', 'មិនអាចស្ដារឯកសារនេះបានទេ។ សូមជ្រើសឯកសារ JSON ដែលបានទាញយកពីកម្មវិធីនេះ ហើយពិនិត្យទំហំទំនេរ។ ឯកសារត្រូវមានមេរៀន ឬមុខវិជ្ជាដែលអាចប្រើបានក្នុងកម្មវិធីនេះ។'));
+          return false;
+        }
       }
 
       function makeBackup(scope, section, level, topic, records) {
@@ -4832,26 +5606,54 @@
           }
         }
         if (all) backup.lessons = records;
+        if (all && typeof window.hubClassroomBackup==='function') backup.classroom = window.hubClassroomBackup();
         if (scope !== 'lesson') {
           backup.removedTopics = [...removedTopics].filter(key => all || key.startsWith(section + '|'));
         }
         return backup;
       }
 
+      function quizHomes() {
+        return ['quiz', ...quizSectionIds()];
+      }
+
+      function eachQuizRecord(records, visit) {
+        quizHomes().forEach(section => {
+          allIds(section, 1, records).forEach(id => {
+            const lesson = getLesson(id, section, 1, records);
+            if (quizOwned(lesson)) visit(section, id, lesson);
+          });
+        });
+      }
+
+      function makeQuizBackup(records) {
+        const backup = {
+          format: 'handa-revision-backup', version: 2, scope: 'module', section: 'quiz',
+          customSubjects: [], visibleModules: ['quiz'], removedModules: [],
+          visibleTopics: [], removedTopics: [], lessons: Object.create(null)
+        };
+        eachQuizRecord(records, (section, id, lesson) => {
+          const key = 'quiz_' + section + '_' + id;
+          backup.visibleTopics.push('quiz|all|' + key);
+          backup.lessons[key] = {...lesson, section: 'quiz', level: 1, quizOwned: true, quizOnly: true};
+        });
+        return backup;
+      }
+
       async function exportLessons(scope = 'all') {
         if (lessonSaveBusy) return;
         const section = state.activeSection, level = normalizeLvl(state.currentLevel), topic = lessonId;
-        if (!['all', 'module', 'lesson'].includes(scope) || (scope !== 'all' && !section)) return;
+        if (!['all', 'module', 'lesson', 'quiz'].includes(scope) || (scope !== 'all' && scope !== 'quiz' && !section)) return;
         await lessonStorageReady;
         if (!lessonDB || lessonStorageError) { alert(storageWarning()); return; }
         try {
           const records = await readLessonRecords();
-          const backup = makeBackup(scope, section, level, topic, records);
+          const backup = scope === 'quiz' ? makeQuizBackup(records) : makeBackup(scope, section, level, topic, records);
           const name = scope === 'lesson' ? getLesson(topic, section, level, records) : null;
-          const title = name ? name.en || name.kh : SEC[section]?.[0] || SEC[section]?.[1] || '';
+          const title = scope === 'quiz' ? 'quiz-questions' : name ? name.en || name.kh : SEC[section]?.[0] || SEC[section]?.[1] || '';
           const safeName = title.trim().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 65);
           const a = document.createElement('a');
-          a.download = scope === 'all' ? 'handa-lesson-backup.json' : 'handa-' + scope + '-' + (safeName || scope) + '.json';
+          a.download = scope === 'all' ? 'handa-lesson-backup.json' : scope === 'quiz' ? 'handa-quiz-questions.json' : 'handa-' + scope + '-' + (safeName || scope) + '.json';
           a.href = URL.createObjectURL(new Blob([JSON.stringify(backup)], {type: 'application/json'}));
           a.addEventListener('click', event => event.stopPropagation());
           document.body.append(a);
@@ -4927,24 +5729,25 @@
           }
         }
         const section = file.section;
-        if (scope !== 'all' && (!known.has(section) || subjects.some(s => s.id !== section))) throw new Error('Invalid parent module');
+        if (scope !== 'all' && scope !== 'lesson' && (!known.has(section) || subjects.some(s => s.id !== section))) throw new Error('Invalid parent module');
+        if (scope === 'lesson' && typeof section !== 'string') throw new Error('Invalid parent module');
         const recordsByKey = Object.create(null);
         for (const [key, d] of Object.entries(records)) {
           if (key === LEGACY_MODULE_CATALOG) continue;
-          if (!validTopicId(key) || !validLesson(d) || !known.has(d.section) ||
-              (scope !== 'all' && displayModule(d.section) !== section) ||
+          if (!validTopicId(key) || !validLesson(d) || (scope !== 'lesson' && !known.has(d.section)) ||
+              (scope !== 'all' && scope !== 'lesson' && displayModule(d.section) !== section) ||
               !validActivityRows(d.matchPairs, 4, 5) || !validActivityRows(d.dragPairs, 4, 5) ||
               !validActivityRows(d.blanks, 4, 9) || !validActivityRows(d.quiz, 8, 9)) throw new Error('Invalid lesson');
           recordsByKey[key] = d;
         }
         if (scope === 'lesson' && (!validTopicId(file.topic) || ![1,2,3].includes(file.level) ||
-            Object.keys(recordsByKey).length !== 1 || !Object.hasOwn(recordsByKey, lessonStorageKey(file.topic, file.level)))) throw new Error('Invalid single lesson');
+            Object.keys(recordsByKey).length !== 1)) throw new Error('Invalid single lesson');
         const list = (key, fallback, valid) => {
           const values = modern && Object.hasOwn(file, key) ? file[key] : fallback;
           if (!Array.isArray(values) || !values.every(valid)) throw new Error('Invalid ' + key);
           return values;
         };
-        const validModule = id => known.has(id) && (scope === 'all' || id === section);
+        const validModule = id => (known.has(id) || scope === 'lesson') && (scope === 'all' || scope === 'lesson' || id === section);
         const validVisibility = key => {
           if (typeof key !== 'string') return false;
           const [id, level, topic, extra] = key.split('|');
@@ -4967,7 +5770,7 @@
         }).filter(key => !hiddenTopics.includes(key));
         const visibleTopics = list('visibleTopics', fallbackTopics, validVisibility);
         return {scope, section, level: file.level, topic: file.topic, subjects, records: recordsByKey,
-          hiddenModules, hiddenTopics, visibleModules, visibleTopics};
+          hiddenModules, hiddenTopics, visibleModules, visibleTopics, classroom: file.classroom};
       }
 
       function restoredVisibility(existing, visible, hidden) {
@@ -4982,68 +5785,40 @@
         input.value = '';
         if (!file || lessonSaveBusy) return;
         lessonSaveBusy = true;
-        let previousRecords, previousMetadata = [], committed = false;
         try {
           await lessonStorageReady;
           if (!lessonDB || lessonStorageError) { alert(storageWarning()); return; }
           const data = readBackup(await file.text());
-          const title = data.scope === 'lesson' ? T('Restore this lesson?', 'ស្ដារមេរៀននេះឬ?') :
-            data.scope === 'module' ? T('Restore this module?', 'ស្ដារមុខវិជ្ជានេះឬ?') : T('Restore this backup?', 'ស្ដារឯកសារបម្រុងនេះឬ?');
-          const message = T('A matching saved copy will be updated. Other lessons are kept.', 'ច្បាប់ចម្លងដែលត្រូវគ្នានឹងត្រូវបានធ្វើបច្ចុប្បន្នភាព។ មេរៀនផ្សេងទៀតនៅរក្សាទុកដដែល។');
-          if (!confirm(title + '\n\n' + file.name + '\n' + message)) return;
-          const byId = new Map(customSubjects.map(s => [s.id, s]));
-          for (const subject of data.subjects) {
-            if (data.scope !== 'lesson' || !byId.has(subject.id)) byId.set(subject.id, subject);
+          if (uploadKind === 'lesson' && data.scope !== 'lesson') {
+            alert(T('Choose a lesson file downloaded from this site.', 'សូមជ្រើសឯកសារមេរៀនដែលបានទាញយកពីគេហទំព័រនេះ។'));
+            return;
           }
-          const nextSubjects = [...byId.values()];
-          const nextModules = restoredVisibility(removedModules, data.visibleModules, data.hiddenModules);
-          for (const id of nextModules) {
-            if (['english', 'maths'].includes(id) || byId.get(id)?.category === 'core') nextModules.delete(id);
+          if (uploadKind === 'module' && data.scope === 'lesson') {
+            alert(T('This file is a lesson. Upload a module file instead.', 'ឯកសារនេះជាមេរៀន។ សូមបញ្ចូលឯកសារមុខវិជ្ជាជំនួសវិញ។'));
+            return;
           }
-          const nextTopics = restoredVisibility(removedTopics, data.visibleTopics, data.hiddenTopics);
-          const metadata = [[CUSTOM_SUBJECT_KEY, nextSubjects], [DELETED_MODULE_KEY, [...nextModules]],
-            [DELETED_TOPIC_KEY, [...nextTopics]]];
-          previousMetadata = metadata.map(([key]) => [key, localStorage.getItem(key)]);
-          previousRecords = editData;
-          for (const [key, value] of metadata) localStorage.setItem(key, JSON.stringify(value));
-          editData = Object.assign(Object.create(null), editData, data.records);
-          if (!await saveEdits()) throw new Error('Storage write failed');
-          committed = true;
-          customSubjects = nextSubjects;
-          removedModules = nextModules;
-          removedTopics = nextTopics;
-          for (const s of customSubjects) {
-            SEC[s.id] = [s.en, s.kh, s.icon];
-            SECTION_IDS[s.id] ??= [];
-          }
-          undoableTopics.clear();
-          refreshSubjectMenu();
-          if (data.scope !== 'all') {
-            closeModuleMenu();
-            selectSection(data.section);
-            if (data.scope === 'lesson') {
-              if (hasLevels(data.section) && data.level !== 1) selectLevel(data.level, true);
-              openLesson(data.topic);
+          if (data.scope === 'lesson' && uploadKind !== 'module') {
+            pendingLessonFile = data;
+            if (!state.activeSection) {
+              const first = moduleChoices()[0];
+              if (first) state.activeSection = first;
             }
-          } else {
-            if (removedModules.has(state.activeSection)) state.activeSection = '';
-            state.activeModule = 'map';
+            state.activeModule = 'place_lesson';
             saveState();
             updateHeaderUI();
             renderActiveStage();
+            return;
           }
-          showToast(T('File restored.', 'បានស្ដារឯកសាររួចរាល់។'));
+          const title = data.scope === 'module' ? T('Restore this module?', 'ស្ដារមុខវិជ្ជានេះឬ?') : T('Restore this backup?', 'ស្ដារឯកសារបម្រុងនេះឬ?');
+          const message = T('A matching saved copy will be updated. Other lessons are kept.', 'ច្បាប់ចម្លងដែលត្រូវគ្នានឹងត្រូវបានធ្វើបច្ចុប្បន្នភាព។ មេរៀនផ្សេងទៀតនៅរក្សាទុកដដែល។');
+          if (!confirm(title + '\n\n' + file.name + '\n' + message)) return;
+          await applyBackup(data);
         } catch (error) {
-          if (previousRecords !== undefined && !committed) {
-            editData = previousRecords;
-            for (const [key, value] of previousMetadata) {
-              try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch {}
-            }
-          }
           console.warn('Hub file could not be restored', error);
           alert(T('Could not restore this file. Choose a JSON file downloaded from the Hub and check available storage. The saved file must contain valid Hub lessons or modules.', 'មិនអាចស្ដារឯកសារនេះបានទេ។ សូមជ្រើសឯកសារ JSON ដែលបានទាញយកពីកម្មវិធីនេះ ហើយពិនិត្យទំហំទំនេរ។ ឯកសារត្រូវមានមេរៀន ឬមុខវិជ្ជាដែលអាចប្រើបានក្នុងកម្មវិធីនេះ។'));
         } finally {
           lessonSaveBusy = false;
+          if (state.activeModule !== 'place_lesson') uploadKind = 'any';
         }
       }
 
@@ -5063,17 +5838,17 @@
         result+=lessonImage(q[8],T('Picture for the question','រូបភាពសម្រាប់សំណួរ'))+'<h3 class="revision-quiz-question">'+E(T(q[0],q[1])||T('Look at the picture','មើលរូបភាព'))+'</h3><div class="quiz-choices">';
         result+=opts.map(i=>'<button type="button" class="teach-btn '+(answered&&i===0?'quiz-correct':'')+'" '+(answered?'disabled':'')+' onclick="quizChoice('+i+')">'+E(T(q[2+i*2],q[3+i*2]))+'</button>').join('');
         result+='</div>';
-        if(answered)result+='<p class="teach-feedback" role="status">'+(quizAnswers[idx]===0?T('Correct!','ត្រឹមត្រូវ!'):T('The answer is:','ចម្លើយគឺ៖')+' '+E(T(q[2],q[3])))+'</p><button class="teach-btn teach-primary" onclick="quizNext()">'+(idx===total-1?T('See result','មើលលទ្ធផល'):T('Next question','សំណួរបន្ទាប់'))+' →</button>';
+        if(answered)result+='<p class="teach-feedback '+(quizAnswers[idx]===0?'is-correct':'is-wrong')+'" role="status">'+(quizAnswers[idx]===0?T('Correct!','ត្រឹមត្រូវ!'):T('Not correct. The answer is:','មិនត្រឹមត្រូវទេ។ ចម្លើយគឺ៖')+' '+E(T(q[2],q[3])))+'</p><button class="teach-btn teach-primary" onclick="quizNext()">'+(idx===total-1?T('See result','មើលលទ្ធផល'):T('Next question','សំណួរបន្ទាប់'))+' →</button>';
         return result;
       }
       function revisionCards(p){
-        const item=p[idx],front=lessonImage(item[4],T('Picture for the word','រូបភាពសម្រាប់ពាក្យ'))+'<strong>'+E(term(item))+'</strong>'+(state.activeSection==='english'?'<small>'+E(meaning(item))+'</small>':'')+'<small>'+T('Tap to reveal','ចុចដើម្បីមើលអត្ថន័យ')+'</small>';
+        const item=p[idx],front=lessonImage(item[4],T('Picture for the word','រូបភាពសម្រាប់ពាក្យ'))+'<strong>'+E(term(item))+'</strong>'+(languageSubject()?'<small>'+E(meaning(item))+'</small>':'')+'<small>'+T('Tap to reveal','ចុចដើម្បីមើលអត្ថន័យ')+'</small>';
         return revisionProgress(T('Flashcards','កាតរំលឹកមេរៀន'),T('Recall the idea, then turn the card over.','រំលឹកគំនិត រួចត្រឡប់កាត។'),idx+1,p.length,idx+1)+'<button type="button" class="flip-card" onclick="flipCard()" aria-label="'+E(T('Flip card','ត្រឡប់កាត'))+'"><span class="flip-inner '+(flipped?'is-flipped':'')+'" id="flip-inner"><span class="flip-side flip-front">'+front+'</span><span class="flip-side flip-back"><strong>'+E(meaning(item))+'</strong><small>'+T('Tap to turn back','ចុចដើម្បីត្រឡប់វិញ')+'</small></span></span></button><div class="teach-actions revision-card-actions"><button class="teach-btn" onclick="moveCard(-1)" '+(idx===0?'disabled':'')+'>← '+T('Previous','មុន')+'</button><button class="teach-btn teach-primary" onclick="moveCard(1)">'+T('Next','បន្ទាប់')+' →</button></div>';
       }
       function revisionMatching(p){
         let result=revisionProgress(T('Line matching','ផ្គូផ្គងបន្ទាត់'),T('Choose a word, then choose its meaning.','ជ្រើសរើសពាក្យ រួចជ្រើសរើសអត្ថន័យ។'),matched.length,p.length,matched.length);
         result+='<div class="teach-match" id="match-box"><svg id="match-lines" class="teach-lines" aria-hidden="true"></svg><div class="teach-col">'+p.map((x,i)=>'<button type="button" data-left="'+i+'" class="'+(matched.includes(i)?'matched':selected===i?'selected':'')+'" onclick="pickItem('+i+')">'+lessonImage(x[4],T('Picture for the item','រូបភាពសម្រាប់ធាតុ'))+E(term(x))+'</button>').join('')+'</div><div class="teach-col">'+order.map(i=>'<button type="button" data-right="'+i+'" class="'+(matched.includes(i)?'matched':'')+'" onclick="dropItem('+i+')">'+E(meaning(p[i]))+'</button>').join('')+'</div></div>';
-        result+='<p class="teach-feedback revision-match-message" role="status">'+(feedback==='good'?T('Correct!','ត្រឹមត្រូវ!'):feedback==='try'?T('Try again.','សូមព្យាយាមម្តងទៀត។'):'')+' '+matched.length+' / '+p.length+'</p><div class="teach-actions"><button type="button" class="teach-btn" onclick="shuffleMatches()" '+(p.length<2?'disabled':'')+'>'+T('🔀 Shuffle','🔀 លាយលំដាប់')+'</button><button type="button" class="teach-btn" onclick="setMode(\'match\')">'+T('Start again','ចាប់ផ្តើមម្តងទៀត')+'</button></div>';
+        result+='<p class="teach-feedback revision-match-message'+(feedback==='good'?' is-correct':feedback==='try'?' is-wrong':'')+'" role="status">'+(feedback==='good'?T('Correct!','ត្រឹមត្រូវ!'):feedback==='try'?T('Not correct. Try again.','មិនត្រឹមត្រូវទេ។ សូមព្យាយាមម្តងទៀត។'):'')+' '+matched.length+' / '+p.length+'</p><div class="teach-actions"><button type="button" class="teach-btn" onclick="shuffleMatches()" '+(p.length<2?'disabled':'')+'>'+T('🔀 Shuffle','🔀 លាយលំដាប់')+'</button><button type="button" class="teach-btn" onclick="setMode(\'match\')">'+T('Start again','ចាប់ផ្តើមម្តងទៀត')+'</button></div>';
         return result;
       }
       function revisionBlank(d){
@@ -5083,24 +5858,248 @@
         let html=revisionProgress(T('Fill in the blank','បំពេញចន្លោះ'),T('Choose the missing answer.','ជ្រើសរើសចម្លើយដែលបាត់។'),idx+1,total,idx+(blankStatus==='correct'?1:0));
         html+=lessonImage(item[4],T('Picture for the question','រូបភាពសម្រាប់សំណួរ'))+'<h3 class="revision-quiz-question">'+E(prompt)+'</h3><div class="quiz-choices" role="group" aria-label="'+E(T('Choose an answer','ជ្រើសរើសចម្លើយ'))+'">';
         html+=blankOptionOrder.map(i=>'<button type="button" class="teach-btn '+(blankStatus==='correct'&&options[i].correct?'quiz-correct':'')+'" '+(blankStatus==='correct'?'disabled':'')+' onclick="checkBlank('+i+')">'+E(T(options[i].en,options[i].kh))+'</button>').join('')+'</div>';
-        if(blankStatus)html+='<p class="teach-feedback" role="status">'+(blankStatus==='correct'?T('Correct!','ត្រឹមត្រូវ!'):T('Try again.','សូមព្យាយាមម្តងទៀត។'))+'</p>';
+        if(blankStatus)html+='<p class="teach-feedback '+(blankStatus==='correct'?'is-correct':'is-wrong')+'" role="status">'+(blankStatus==='correct'?T('Correct!','ត្រឹមត្រូវ!'):T('Not correct. Try again.','មិនត្រឹមត្រូវទេ។ សូមព្យាយាមម្តងទៀត។'))+'</p>';
         html+='<div class="teach-actions"><button type="button" class="teach-btn" onclick="moveBlank(-1)" '+(idx===0?'disabled':'')+'>'+T('← Previous','← មុន')+'</button><button type="button" class="teach-btn" onclick="moveBlank(1)" '+(idx===total-1?'disabled':'')+'>'+T('Next →','បន្ទាប់ →')+'</button></div>';
         return html;
       }
+      function homeHelpLink(href,label){return '<a href="'+href+'" target="_blank" rel="noopener noreferrer">'+E(label)+'</a>';}
+      function homeHelpItem(title,detail,links){return '<li><strong>'+E(title)+'</strong><span>'+E(detail)+'</span>'+(links||'')+'</li>';}
+      function homeHelpPanel(id){
+        if(id==='services')return '<h3>'+E(T('Special services and NGOs','សេវាពិសេស និងអង្គការមិនមែនរដ្ឋាភិបាល'))+'</h3><p>'+E(T('Public contacts for Battambang and national services that people in Battambang can call.','ទំនាក់ទំនងសាធារណៈសម្រាប់បាត់ដំបង និងសេវាថ្នាក់ជាតិដែលអ្នកនៅបាត់ដំបងអាចទូរសព្ទបាន។'))+'</p><ul>'+
+          homeHelpItem(T('Child Helpline Cambodia','បណ្តាញទូរសព្ទជំនួយកុមារកម្ពុជា'),T('Free counselling, 24 hours. Call 1280.','ប្រឹក្សាដោយឥតគិតថ្លៃ ២៤ ម៉ោង។ ទូរសព្ទ ១២៨០។'),homeHelpLink('https://childhelplinecambodia.org/','childhelplinecambodia.org'))+
+          homeHelpItem(T('Disability advice','ប្រឹក្សាយោបល់ដល់ពលរដ្ឋមានពិការភាព'),T('Ministry of Social Affairs line 1270.','ខ្សែទូរសព្ទក្រសួងសង្គមកិច្ច ១២៧០។'),'')+
+          homeHelpItem(T('Social assistance','កម្មវិធីជំនួយសង្គម'),T('Ministry of Social Affairs line 1274.','ខ្សែទូរសព្ទក្រសួងសង្គមកិច្ច ១២៧៤។'),'')+
+          homeHelpItem(T('Human trafficking and child protection','ជួញដូរមនុស្ស និងការពារអនីតិជន'),T('Ministry of Interior line 1288.','ខ្សែទូរសព្ទក្រសួងមហាផ្ទៃ ១២៨៨។'),'')+
+          homeHelpItem('Karuna Battambang Organization',T('Disability, education, health and family support. Street 606, Rumcheck 1, Rattanak, Battambang. No phone number is published on the organisation website.','គាំទ្រពិការភាព ការអប់រំ សុខភាព និងគ្រួសារ។ ផ្លូវ ៦០៦ ភូមិរំចេក ១ រតនៈ បាត់ដំបង។ គេហទំព័រអង្គការមិនបានបង្ហាញលេខទូរសព្ទ។'),homeHelpLink('https://www.kbocambodia.org/','kbocambodia.org'))+
+          homeHelpItem("Cambodian Children's Trust",T('Child protection and family support in Battambang. PO Box 376. Phone 1300 664 799.','ការពារកុមារ និងគាំទ្រគ្រួសារនៅបាត់ដំបង។ ប្រអប់ប្រៃសណីយ៍ ៣៧៦។ ទូរសព្ទ ១៣០០ ៦៦៤ ៧៩៩។'),homeHelpLink('https://cambodianchildrenstrust.org/contact/','cambodianchildrenstrust.org'))+
+          homeHelpItem(T('Khmer NGO for Education','អង្គការខ្មែរដើម្បីការអប់រំ'),T('Inclusive education and child rights in rural Battambang. khen.managingdirector@gmail.com','ការអប់រំបរិយាបន្ន និងសិទ្ធិកុមារនៅជនបទបាត់ដំបង។ khen.managingdirector@gmail.com'),homeHelpLink('http://www.khencambodia.org/','khencambodia.org'))+
+          '</ul>';
+        if(id==='food')return '<h3>'+E(T('Food banks in the area','ឃ្លាំងអាហារក្នុងតំបន់'))+'</h3><p>'+E(T('No public food bank in Battambang could be verified, so none is listed for the city. These nearby food-support contacts are published by the organisations themselves.','មិនអាចផ្ទៀងផ្ទាត់ឃ្លាំងអាហារសាធារណៈនៅបាត់ដំបងបានទេ ដូច្នេះមិនមានបញ្ជីសម្រាប់ទីក្រុង។ ទំនាក់ទំនងជំនួយអាហារជិតខាងទាំងនេះត្រូវបានបោះពុម្ពដោយអង្គការខ្លួនឯង។'))+'</p><ul>'+
+          homeHelpItem('KNGO Cambodia',T('Food parcels and a contingency food programme. #379, Group 25, Bospo Village, Odambang I Commune, Sangker District, Battambang. Phone +855 77 951 538 or +855 86 232 946. kngocamb@gmail.com','កញ្ចប់អាហារ និងកម្មវិធីអាហារបម្រុង។ #379, Group 25, Bospo Village, Odambang I Commune, Sangker District, Battambang។ ទូរសព្ទ +855 77 951 538 ឬ +855 86 232 946។ kngocamb@gmail.com'),homeHelpLink('https://www.kngocambodia.org/contact.php','kngocambodia.org'))+
+          homeHelpItem('Karuna Battambang Organization',T('The Anatha project publishes rice and basic food support for families in Battambang districts including Banon, Sangkae, Ek Phnom and Songke. Street 606, Rumcheck 1. No phone number is published on the website.','គម្រោងអាណាថាបោះពុម្ពការគាំទ្រអង្ករ និងអាហារមូលដ្ឋានសម្រាប់គ្រួសារនៅស្រុកបាត់ដំបង រួមមានបាណន់ សង្កែ ឯកភ្នំ និងសង្កែ។ ផ្លូវ ៦០៦ រំចេក ១។ គេហទំព័រមិនបានបង្ហាញលេខទូរសព្ទ។'),homeHelpLink('https://www.kbocambodia.org/anatha','kbocambodia.org/anatha'))+
+          homeHelpItem('Siem Reap Food Bank',T('The nearest named food bank found nearby, in Siem Reap. Wat Svay village, Salakomrouek. Phone +855 85 581 539. info@siemreapfoodbank.org','ឃ្លាំងអាហារដែលមានឈ្មោះជិតបំផុត ដែលបានរកឃើញនៅសៀមរាប។ ភូមិវត្តស្វាយ សាលាកំរើក។ ទូរសព្ទ +៨៥៥ ៨៥ ៥៨១ ៥៣៩។ info@siemreapfoodbank.org'),homeHelpLink('https://siemreapfoodbank.org/srfb/','siemreapfoodbank.org'))+
+          '</ul>';
+        return '<h3>'+E(T('Local law enforcement','នគរបាលមូលដ្ឋាន'))+'</h3><p>'+E(T('Use these published numbers to contact police in Battambang.','ប្រើលេខដែលបានបោះពុម្ពទាំងនេះ ដើម្បីទាក់ទងនគរបាលនៅបាត់ដំបង។'))+'</p><ul>'+
+          homeHelpItem(T('Police emergency','នគរបាលបន្ទាន់'),T('Call 117.','ទូរសព្ទ ១១៧។'),homeHelpLink('https://battambang.mptc.gov.kh/km/more/short-codes','battambang.mptc.gov.kh'))+
+          homeHelpItem(T('Battambang police information','ព័ត៌មាននគរបាលខេត្តបាត់ដំបង'),T('Provincial police information line 097 778 0014.','ខ្សែទូរសព្ទព័ត៌មាននគរបាលខេត្ត ០៩៧ ៧៧៨ ០០១៤។'),homeHelpLink('https://www.battambang.gov.kh/en/','battambang.gov.kh'))+
+          homeHelpItem(T('Tourist police','នគរបាលទេសចរណ៍'),T('English line 077 788 603.','ខ្សែទូរសព្ទភាសាអង់គ្លេស ០៧៧ ៧៨៨ ៦០៣។'),homeHelpLink('https://ctp.gov.kh/direct/contacts.php','ctp.gov.kh'))+
+          '</ul>';
+      }
+      function homeHelpCard(id,label,emoji){
+        return '<button type="button" class="home-help-card" data-help="'+id+'" onclick="openHomeHelp(\''+id+'\')"><span class="home-help-emoji" aria-hidden="true">'+emoji+'</span><span>'+E(label)+'</span></button>';
+      }
+      let homeHelpCloseTimer=null;
+      let homeHelpOpener=null;
+      function clearPortaledHomeHelp(){
+        document.querySelectorAll('body > #home-help-dialog').forEach(node=>node.remove());
+      }
+      function mountHomeHelpDialog(){
+        const dialog=document.getElementById('home-help-dialog');
+        if(dialog&&dialog.parentElement!==document.body)document.body.appendChild(dialog);
+      }
+      function openHomeHelp(id){
+        const dialog=document.getElementById('home-help-dialog');
+        const body=document.getElementById('home-help-body');
+        if(!dialog||!body)return;
+        mountHomeHelpDialog();
+        clearTimeout(homeHelpCloseTimer);
+        homeHelpOpener=document.activeElement;
+        body.innerHTML=homeHelpPanel(id);
+        const title=body.querySelector('h3');
+        if(title)title.id='home-help-title';
+        dialog.classList.remove('is-closing');
+        dialog.hidden=false;
+        dialog.querySelector('.home-help-x')?.focus({preventScroll:true});
+      }
+      function closeHomeHelp(){
+        const dialog=document.getElementById('home-help-dialog');
+        if(!dialog||dialog.hidden)return;
+        const opener=homeHelpOpener;
+        dialog.classList.add('is-closing');
+        clearTimeout(homeHelpCloseTimer);
+        homeHelpCloseTimer=setTimeout(()=>{
+          dialog.hidden=true;
+          dialog.classList.remove('is-closing');
+          if(opener&&typeof opener.focus==='function')opener.focus();
+        },260);
+      }
       function renderWelcomeQuote(){
-        const stage=document.getElementById('active-stage'),menu=document.getElementById('module-menu-panel');
+        const stage=document.getElementById('active-stage');
         if(!stage||state.activeSection)return;
-        if(menu&&!menu.hidden&&!menu.classList.contains('module-closing')){stage.innerHTML='';return;}
-        stage.innerHTML='<section class="welcome-quote"><div class="welcome-quote-mark" aria-hidden="true">“</div><blockquote>Every great journey begins with the courage to learn.</blockquote><p lang="km">ដំណើរដ៏អស្ចារ្យគ្រប់យ៉ាង ចាប់ផ្តើមពីភាពក្លាហានក្នុងការរៀន។</p><button type="button" class="teach-btn welcome-upload" onclick="chooseLessonFile()">↑ '+E(T('Upload module','បញ្ចូលមុខវិជ្ជាពីឯកសារ'))+'</button></section>';
+        clearPortaledHomeHelp();
+        stage.dataset.haloView='welcome';
+        stage.innerHTML='<section class="welcome-quote"><img class="welcome-map" src="cambodia-map-home.svg" alt="" aria-hidden="true"><div class="welcome-main"><div class="welcome-quote-card"><span class="welcome-quote-mark" aria-hidden="true">“</span><blockquote>'+E(T('Aim for the stars. If you miss, you’ll land on the clouds.','សំដៅទៅផ្កាយ។ បើខក អ្នកនឹងធ្លាក់លើពពក។'))+'</blockquote></div><button type="button" class="welcome-landing-link" onclick="returnToLanding()">'+E(T('Landing page','ទំព័រដំបូង'))+'</button></div><button type="button" class="home-guide-card" id="home-guide-card" onclick="openHomeGuide()"><span class="home-help-emoji" aria-hidden="true">📘</span><span><strong>'+E(T('Guide','ការណែនាំ'))+'</strong><small>'+E(T('How to use each part of Handa Beyond.','របៀបប្រើផ្នែកនីមួយៗនៃ Handa Beyond។'))+'</small></span></button><div class="home-help" id="home-help">'+homeHelpCard('services',T('Special services and NGOs','សេវាពិសេស និងអង្គការ'),'🤝')+homeHelpCard('food',T('Food banks','ឃ្លាំងអាហារ'),'🍚')+homeHelpCard('police',T('Local police','នគរបាលមូលដ្ឋាន'),'🚓')+'</div><div id="home-help-dialog" class="home-help-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="home-help-title" onclick="if(event.target===this)closeHomeHelp()"><div class="home-help-dialog-card"><button type="button" class="home-help-x" onclick="closeHomeHelp()" aria-label="'+E(T('Close','បិទ'))+'">×</button><div class="home-help-body" id="home-help-body"></div></div></div></section>';
+        placeHomeMap();
+      }
+      const GUIDE_STEPS=[
+        ['Splash page, logo, and FAQ','ទំព័រដំបូង ឡូហ្គោ និងសំណួរដែលសួរញឹកញាប់','The splash page shows the Handa Beyond logo, the Cambodia map, and Enter. Under A note from the creator, FAQ opens a dropdown about saving, language, light and dark mode, modules, lessons, Quiz, the optional quiz lock, and upload and download. Open A note from the creator to read the letter, then close it with the X.','ទំព័រដំបូងបង្ហាញឡូហ្គោ Handa Beyond ផែនទីកម្ពុជា និង ចូល។ នៅក្រោម សារពីអ្នកបង្កើត សំណួរដែលសួរញឹកញាប់ បើកបញ្ជីអំពីការរក្សាទុក ភាសា របៀបភ្លឺនិងងងឹត មុខវិជ្ជា មេរៀន សំណួរ ការចាក់សោសំណួរតាមជម្រើស និងការបញ្ចូលនិងទាញយក។ បើក សារពីអ្នកបង្កើត ដើម្បីអានសំបុត្រ រួចបិទដោយ X។'],
+        ['Enter and home','ចូល និងទំព័រដើម','Press Enter. The map zooms into Battambang, then home opens with the quote, the Battambang map filled with the Cambodian flag, the Guide, and the resource cards. Landing page zooms back out to the splash map. On home, open Special services and NGOs, Food banks, or Local police for Battambang contacts, then close the popup with the red X.','ចុច ចូល។ ផែនទីពង្រីកចូលបាត់ដំបង រួចទំព័រដើមបើកជាមួយសម្រង់សម្ដី ផែនទីបាត់ដំបងដែលមានទង់ជាតិកម្ពុជា ការណែនាំ និងកាតធនធាន។ ទំព័រដំបូងពង្រីកចេញត្រឡប់ទៅផែនទីដំបូងវិញ។ នៅទំព័រដើម បើក សេវាពិសេស និងអង្គការ ឃ្លាំងអាហារ ឬ នគរបាលមូលដ្ឋាន ដើម្បីមើលទំនាក់ទំនងនៅបាត់ដំបង រួចបិទផ្ទាំងដោយ X ក្រហម។'],
+        ['Language and light or dark mode','ភាសា និងរបៀបភ្លឺ ឬងងឹត','Use English or Khmer at the top of the page. The moon switches to dark mode, and the sun switches back to light mode. Both choices stay on this device.','ប្រើ អង់គ្លេស ឬ ខ្មែរ នៅផ្នែកខាងលើនៃទំព័រ។ ព្រះច័ន្ទប្តូរទៅរបៀបងងឹត ហើយព្រះអាទិត្យប្តូរត្រឡប់ទៅរបៀបភ្លឺ។ ជម្រើសទាំងពីរនៅលើឧបករណ៍នេះ។'],
+        ['Open a module','បើកមុខវិជ្ជា','Press the left arrow on the sidebar edge to hide the sidebar. The page then uses the full screen. Press the right arrow on the left edge to bring the sidebar back. On a phone, the right arrow opens the sidebar and the left arrow hides it again. Open English, Khmer, Mathematics, Digital Tech, Health Promotion, or a module you created from the sidebar. English, Khmer, Mathematics, Digital Tech, and Health Promotion start empty, ready for the lessons you add. The Guide is on the home page, not in the sidebar. This hide or show choice stays on this device.','ចុចព្រួញឆ្វេងនៅគែមរបារចំហៀង ដើម្បីលាក់របារចំហៀង។ ទំព័រនឹងប្រើពេញអេក្រង់។ ចុចព្រួញស្តាំនៅគែមឆ្វេង ដើម្បីនាំរបារចំហៀងត្រឡប់មកវិញ។ នៅទូរស័ព្ទ ព្រួញស្តាំបើករបារចំហៀង ហើយព្រួញឆ្វេងលាក់វាម្តងទៀត។ បើក ភាសាអង់គ្លេស ភាសាខ្មែរ គណិតវិទ្យា បច្ចេកវិទ្យាឌីជីថល ការលើកកម្ពស់សុខភាព ឬមុខវិជ្ជាដែលអ្នកបានបង្កើត ពីរបារចំហៀង។ ភាសាអង់គ្លេស ភាសាខ្មែរ គណិតវិទ្យា បច្ចេកវិទ្យាឌីជីថល និងការលើកកម្ពស់សុខភាព ចាប់ផ្តើមទទេ រួចរាល់សម្រាប់មេរៀនដែលអ្នកបន្ថែម។ ការណែនាំនៅទំព័រដើម មិននៅក្នុងរបារចំហៀងទេ។ ជម្រើសលាក់ ឬបង្ហាញនេះនៅលើឧបករណ៍នេះ។'],
+        ['Create or edit a module','បង្កើត ឬកែប្រែមុខវិជ្ជា','Use Create new module to name a module in English, add a Khmer name if you want, and place it under Core subjects or Electives. Choose any emoji from the emoji library. You can add a lesson in the same step, or save the module empty. Edit module changes the name, group, and icon later. Upload module and Download module stay in the sidebar. Open a module first, then Download module saves that whole module and its lessons.','ប្រើ បង្កើតមុខវិជ្ជាថ្មី ដើម្បីដាក់ឈ្មោះមុខវិជ្ជាជាភាសាអង់គ្លេស បន្ថែមឈ្មោះខ្មែរបើអ្នកចង់ ហើយដាក់វាក្រោម មុខវិជ្ជាស្នូល ឬ មុខវិជ្ជាជ្រើសរើស។ ជ្រើសអ៊ីម៉ូជីណាមួយពីបណ្ណាល័យអ៊ីម៉ូជី។ អ្នកអាចបន្ថែមមេរៀនក្នុងជំហានដដែល ឬរក្សាទុកមុខវិជ្ជាទទេ។ កែប្រែមុខវិជ្ជា ផ្លាស់ឈ្មោះ ក្រុម និងរូបតំណាងនៅពេលក្រោយ។ បញ្ចូលមុខវិជ្ជាពីឯកសារ និង ទាញយកមុខវិជ្ជា នៅក្នុងរបារចំហៀង។ បើកមុខវិជ្ជាជាមុន រួច ទាញយកមុខវិជ្ជា រក្សាទុកមុខវិជ្ជាទាំងមូល និងមេរៀនរបស់វា។'],
+        ['Create and edit a lesson','បង្កើត និងកែប្រែមេរៀន','Open a module and choose Create Lesson. Flashcards are available in every module. English and Khmer can also use learning words, a case scenario, a reading passage, or a short writing task. Mathematics, Digital Tech, Health Promotion, and new modules have their own teaching formats. Write the lesson in English, Khmer, or both, then save it. An unfinished lesson stays on the module and is marked as needing content. Each lesson has Edit lesson, Upload lesson, Download lesson, and Delete lesson at the bottom.','បើកមុខវិជ្ជា ហើយជ្រើស បង្កើតមេរៀន។ កាតមាននៅគ្រប់មុខវិជ្ជា។ ភាសាអង់គ្លេស និងខ្មែរ ក៏អាចប្រើពាក្យរៀន សេណារីយ៉ូ អត្ថបទអាន ឬកិច្ចការសរសេរខ្លី។ គណិតវិទ្យា បច្ចេកវិទ្យាឌីជីថល ការលើកកម្ពស់សុខភាព និងមុខវិជ្ជាថ្មី មានទម្រង់បង្រៀនផ្ទាល់ខ្លួន។ សរសេរមេរៀនជាភាសាអង់គ្លេស ខ្មែរ ឬទាំងពីរ រួចរក្សាទុក។ មេរៀនដែលមិនទាន់រួច នៅលើមុខវិជ្ជា ហើយត្រូវបានសម្គាល់ថាត្រូវការមាតិកា។ មេរៀននីមួយៗមាន កែប្រែមេរៀន បញ្ចូលមេរៀន ទាញយកមេរៀន និង លុបមេរៀន នៅផ្នែកខាងក្រោម។'],
+        ['Present, print, and practise a lesson','បង្រៀន បោះពុម្ព និងអនុវត្តមេរៀន','Open a saved lesson to present it. If the lesson has flashcards, open Flashcards and tap a card to see the other side. Lessons do not play audio. After a lesson is saved, Print lesson opens the print window. The backup reminder on that page asks you to use Download all before browser data is cleared.','បើកមេរៀនដែលបានរក្សាទុកដើម្បីបង្រៀន។ បើមេរៀនមានកាត សូមបើក កាត រួចចុចកាតដើម្បីមើលម្ខាងទៀត។ មេរៀនមិនចាក់សំឡេងទេ។ បន្ទាប់ពីរក្សាទុកមេរៀន បោះពុម្ពមេរៀន បើកបង្អួចបោះពុម្ព។ ការរំលឹកបម្រុងទុកនៅទំព័រនោះ សុំឱ្យប្រើ ទាញយកទាំងអស់ មុនពេលលុបទិន្នន័យកម្មវិធីរុករក។'],
+        ['Quiz and the optional lock','សំណួរ និងការចាក់សោតាមជម្រើស','Open Quiz from the sidebar. Choose Create quiz, write matching, fill-in-the-blank, or quiz questions, then save. Quiz starts blank. Students can practise matching, fill-in-the-blank, or the quiz. Quizzes do not play audio. After a quiz is saved, Print quiz opens the print window, including the answers. Quiz questions can be downloaded and uploaded again. A normal quiz stays unlocked. To lock a quiz, save a teacher PIN of 4 to 8 digits on the Quiz page, then choose Lock quiz. The quiz fills the screen. Only that PIN unlocks it, and the PIN is not shown while the quiz is locked.','បើក សំណួរ ពីរបារចំហៀង។ ជ្រើស បង្កើតសំណួរ សរសេរការផ្គូផ្គង ការបំពេញចន្លោះ ឬសំណួរ រួចរក្សាទុក។ សំណួរចាប់ផ្តើមទទេ។ សិស្សអាចអនុវត្តការផ្គូផ្គង បំពេញចន្លោះ ឬសំណួរ។ សំណួរមិនចាក់សំឡេងទេ។ បន្ទាប់ពីរក្សាទុកសំណួរ បោះពុម្ពសំណួរ បើកបង្អួចបោះពុម្ព រួមទាំងចម្លើយ។ សំណួរអាចទាញយក និងបញ្ចូលឡើងវិញបាន។ សំណួរធម្មតានៅតែមិនចាក់សោ។ ដើម្បីចាក់សោ សូមរក្សាទុកលេខសម្ងាត់គ្រូ ៤ ដល់ ៨ ខ្ទង់នៅទំព័រសំណួរ រួចជ្រើស ចាក់សោសំណួរ។ សំណួរបង្ហាញពេញអេក្រង់។ មានតែលេខសម្ងាត់នោះទេដែលដោះសោបាន ហើយលេខសម្ងាត់មិនបង្ហាញពេលសំណួរត្រូវបានចាក់សោទេ។'],
+        ['Classroom tools','ឧបករណ៍ក្នុងថ្នាក់','Use Class list to save student names and choose who is working. Class Wheel uses those names: save the names, then spin. Each name is chosen once per round, and New round starts again. World Globe: drag to turn and move it, scroll or pinch to zoom, click a place to see the country and area, and use Whole globe to zoom back out. Progress shows quiz results saved on this device.','ប្រើ បញ្ជីឈ្មោះសិស្ស ដើម្បីរក្សាទុកឈ្មោះ និងជ្រើសអ្នកកំពុងធ្វើការ។ កង់ជ្រើសរើសសិស្ស ប្រើឈ្មោះទាំងនោះ៖ រក្សាទុកឈ្មោះ រួចបង្វិល។ ឈ្មោះនីមួយៗត្រូវបានជ្រើសម្តងក្នុងមួយជុំ ហើយ ជុំថ្មី ចាប់ផ្តើមឡើងវិញ។ ផែនដីពិភពលោក៖ អូសដើម្បីបង្វិល និងផ្លាស់ទី រំកិល ឬច្របាច់ដើម្បីពង្រីក ចុចកន្លែងមួយដើម្បីមើលប្រទេស និងតំបន់ ហើយប្រើ ផែនដីទាំងមូល ដើម្បីពង្រីកចេញវិញ។ វឌ្ឍនភាព បង្ហាញលទ្ធផលសំណួរដែលបានរក្សាទុកលើឧបករណ៍នេះ។'],
+        ['Upload, download, and backup','បញ្ចូល ទាញយក និងបម្រុងទុក','Lessons, quizzes, the class list, and results stay in this browser on this device. Download all in the sidebar saves the classroom. The backup reminder under Download all, and the reminder after a lesson or quiz is saved, ask you to use Download all before browser data is cleared or you move to another computer. Upload brings a downloaded file back into this browser.','មេរៀន សំណួរ បញ្ជីឈ្មោះសិស្ស និងលទ្ធផល នៅក្នុងកម្មវិធីរុករកលើឧបករណ៍នេះ។ ទាញយកទាំងអស់ ក្នុងរបារចំហៀង រក្សាទុកថ្នាក់រៀន។ ការរំលឹកបម្រុងទុកក្រោម ទាញយកទាំងអស់ និងការរំលឹកបន្ទាប់ពីរក្សាទុកមេរៀន ឬសំណួរ សុំឱ្យប្រើ ទាញយកទាំងអស់ មុនពេលលុបទិន្នន័យកម្មវិធីរុករក ឬផ្លាស់ទៅកុំព្យូទ័រផ្សេង។ ការបញ្ចូលនាំឯកសារដែលបានទាញយកត្រឡប់មកក្នុងកម្មវិធីរុករកនេះ។']
+      ];
+      let guideStep=0;
+      function showGuideStep(index){
+        guideStep=Math.max(0,Math.min(GUIDE_STEPS.length-1,Number(index)||0));
+        const select=document.getElementById('guide-topic');
+        if(select)select.value=String(guideStep);
+        document.querySelectorAll('[data-guide-step]').forEach(item=>item.classList.toggle('is-current', item.getAttribute('data-guide-step')===String(guideStep)));
+        const current=document.querySelector('[data-guide-step="'+guideStep+'"]');
+        if(current)current.scrollIntoView({block:'nearest'});
+      }
+      function homeGuidePanel(){
+        return '<h3>'+E(T('How to use Handa Beyond','របៀបប្រើ Handa Beyond'))+'</h3><p>'+E(T('Use these steps in order the first time, then open the section you need.','ប្រើជំហានទាំងនេះតាមលំដាប់នៅលើកដំបូង រួចបើកផ្នែកដែលអ្នកត្រូវការ។'))+'</p><ol class="home-guide-list">'+GUIDE_STEPS.map(step=>'<li><strong>'+E(T(step[0],step[1]))+'</strong><span>'+E(T(step[2],step[3]))+'</span></li>').join('')+'</ol>';
+      }
+      function openHomeGuide(){
+        playSound('click');
+        const onHome=!!document.querySelector('.welcome-quote')&&!state.activeSection;
+        if(!onHome){
+          undoableTopics.clear();
+          state.activeSection='';
+          state.activeModule='map';
+          saveState();
+          updateHeaderUI();
+          renderWelcomeQuote();
+          closeSidebar();
+        }
+        const dialog=document.getElementById('home-help-dialog');
+        const body=document.getElementById('home-help-body');
+        if(!dialog||!body)return;
+        mountHomeHelpDialog();
+        clearTimeout(homeHelpCloseTimer);
+        homeHelpOpener=document.getElementById('home-guide-card')||document.activeElement;
+        body.innerHTML=homeGuidePanel();
+        const title=body.querySelector('h3');
+        if(title)title.id='home-help-title';
+        dialog.classList.remove('is-closing');
+        dialog.hidden=false;
+        dialog.querySelector('.home-help-x')?.focus({preventScroll:true});
+      }
+      function renderGuidePage(stage){
+        renderWelcomeQuote();
+        openHomeGuide();
+      }
+      function renderLetterPage(stage){
+        stage.innerHTML='<section class="hub-page letter-page"><h2>'+E(T('A note from the creator','សារពីអ្នកបង្កើត'))+'</h2><p>'+E(T('Handa Beyond was made for the teachers and students of Handa Academy in Battambang.','Handa Beyond ត្រូវបានបង្កើតសម្រាប់គ្រូ និងសិស្សនៃសាលា Handa នៅបាត់ដំបង។'))+'</p><p>'+E(T('Teachers can start with the saved lessons, then create the modules their own class needs. Students can practise the same lessons with cards, matching, fill-in-the-blank and quizzes.','គ្រូអាចចាប់ផ្តើមពីមេរៀនដែលបានរក្សាទុក រួចបង្កើតមុខវិជ្ជាដែលថ្នាក់របស់ខ្លួនត្រូវការ។ សិស្សអាចអនុវត្តមេរៀនដដែលដោយប្រើកាត ផ្គូផ្គង បំពេញចន្លោះ និងសំណួរ។'))+'</p><p>'+E(T('Created by Avin Shaju, Curtin University.','បង្កើតដោយ Avin Shaju, សាកលវិទ្យាល័យ Curtin។'))+'</p><div class="teach-actions"><button type="button" class="teach-btn" onclick="returnToHubHome()">'+E(T('Back to home','ត្រឡប់ទៅទំព័រដើម'))+'</button></div></section>';
+      }
+      function renderWheelPage(stage){
+        stage.innerHTML='<section class="wheel-page"><header class="wheel-page-head"><h2>'+E(T('Class Wheel','កង់ជ្រើសរើសសិស្ស'))+'</h2><p>'+E(T('Save names, then spin. Each name is chosen once per round.','រក្សាទុកឈ្មោះ រួចបង្វិល។ ឈ្មោះនីមួយៗត្រូវបានជ្រើសម្តងក្នុងមួយជុំ។'))+'</p></header><div class="wheel-layout"><div class="wheel-board"><div class="wheel-frame"><span class="wheel-pointer" aria-hidden="true"></span><div class="wheel-disc"><canvas id="class-wheel-canvas" width="640" height="640" aria-label="'+E(T('Class Wheel','កង់ជ្រើសរើសសិស្ស'))+'"></canvas><span class="wheel-hub" aria-hidden="true"><img src="logo-mark.png" alt=""></span></div></div></div><aside class="wheel-roster"><label for="wheel-names">'+E(T('Student names','ឈ្មោះសិស្ស'))+'</label><textarea id="wheel-names" rows="6" placeholder="'+E(T('Add one name per line.','សរសេរឈ្មោះមួយក្នុងមួយបន្ទាត់។'))+'"></textarea><button type="button" class="teach-btn teach-primary" onclick="saveWheelNames()">'+E(T('Save names','រក្សាទុកឈ្មោះ'))+'</button><div class="wheel-result-card"><span>'+E(T('Selected student','សិស្សដែលបានជ្រើស'))+'</span><p id="wheel-result" class="wheel-result" role="status">'+E(T('Ready to spin','រួចរាល់ដើម្បីបង្វិល'))+'</p></div><div class="teach-actions wheel-actions"><button type="button" class="teach-btn teach-primary" id="wheel-spin" onclick="spinClassWheel()">'+E(T('Spin the wheel','បង្វិលកង់'))+'</button><button type="button" class="teach-btn" onclick="resetWheelCycle()">'+E(T('New round','ជុំថ្មី'))+'</button></div></aside></div></section>';
+        const names=document.getElementById('wheel-names');
+        if(names)names.value=wheelNames.join('\n');
+        wheelDraw();
+      }
+      function openDemoLesson(){
+        playSound('pop');
+        state.activeSection='demo';
+        state.activeModule='map';
+        saveState();
+        updateHeaderUI();
+        openLesson('demo_colours');
+      }
+      function openLetterPage(){
+        if(typeof window.openHubInfo==='function') window.openHubInfo('letter');
+      }
+      function quizSectionIds(){
+        const custom=id=>customSubjects.filter(subject=>subject.category===id&&!removedModules.has(subject.id)).map(subject=>subject.id);
+        return ['english','khmer','maths',...custom('core'),'tech','hygiene',...custom('elective')].filter(id=>SEC[id]&&!removedModules.has(id));
+      }
+      function quizOwned(d){return !!(d&&d.quizOwned);}
+      function renderQuizPage(stage){
+        const items=[];
+        eachQuizRecord(editData,(section,id,d)=>{
+          const modes=quizModes(d);
+          const buttons=[['match',T('Line matching','ផ្គូផ្គងបន្ទាត់')],['blank',T('Fill in the blank','បំពេញចន្លោះ')],['quiz',T('Quiz','សំណួរ')]].filter(item=>modes.includes(item[0])).map(item=>'<button type="button" class="teach-btn" onclick="openQuizLesson(\''+section+'\',\''+id+'\',\''+item[0]+'\')">'+E(item[1])+'</button>').join('');
+          items.push('<article class="quiz-lesson"><strong>'+E(T(d.en,d.kh))+'</strong><div class="teach-actions">'+(buttons||'<span class="teach-muted">'+E(T('This quiz still needs questions.','សំណួរនេះនៅត្រូវការសំណួរ។'))+'</span>')+'<button type="button" class="teach-btn" onclick="editPractice(\''+id+'\',\''+section+'\')">'+E(T('Edit quiz','កែប្រែសំណួរ'))+'</button><button type="button" class="teach-btn print-work" onclick="printQuizRecord(\''+id+'\',\''+section+'\')">'+E(T('Print quiz','បោះពុម្ពសំណួរ'))+'</button></div></article>');
+        });
+        stage.innerHTML='<section class="teach-shell quiz-page"><h2>'+E(T('Quiz','សំណួរ'))+'</h2><p class="teach-muted">'+E(T('Create a quiz for any subject. Quiz starts blank. You write the questions yourself.','បង្កើតសំណួរសម្រាប់មុខវិជ្ជាណាមួយ។ សំណួរចាប់ផ្តើមទទេ។ អ្នកសរសេរសំណួរដោយខ្លួនឯង។'))+'</p><div class="teach-actions"><button type="button" class="teach-btn teach-primary" onclick="addQuizPractice(\'quiz\')">'+E(T('Create quiz','បង្កើតសំណួរ'))+'</button><button type="button" class="teach-btn transfer-download" onclick="exportLessons(\'quiz\')">↓ '+E(T('Download quiz questions','ទាញយកសំណួរ'))+'</button><button type="button" class="teach-btn transfer-upload" onclick="chooseLessonFile()">↑ '+E(T('Upload quiz questions','បញ្ចូលសំណួរពីឯកសារ'))+'</button></div>'+backupReminder()+(items.join('')||'<p class="teach-note">'+E(T('No quizzes yet.','មិនទាន់មានសំណួរទេ។'))+'</p>')+'</section>';
+      }
+      function teachLines(text){return String(text||'').split(/\n+/).map(line=>line.trim()).filter(Boolean);}
+      function renderTeachContent(d){
+        const teach=d.teach||{}, format=d.format||'';
+        let html='';
+        if(itemFormat(format)){
+          const items=(teach.items||[]).filter(item=>item&&(item.en||item.kh||item.meaningEn||item.meaningKh));
+          if(teachItemIndex>=items.length)teachItemIndex=Math.max(0,items.length-1);
+          const item=items[teachItemIndex];
+          html+=items.length?revisionProgress(formatLabel(format),T('One item at a time.','ម្តងមួយធាតុ។'),teachItemIndex+1,items.length,teachItemIndex+1)+'<article class="teach-present-item"><strong>'+E(T(item.en,item.kh))+'</strong><span>'+E(T(item.meaningEn,item.meaningKh))+'</span>'+(item.exampleEn||item.exampleKh?'<small>'+E(T(item.exampleEn,item.exampleKh))+'</small>':'')+'</article><div class="teach-actions"><button type="button" class="teach-btn" onclick="moveTeachItem(-1)" '+(teachItemIndex===0?'disabled':'')+'>← '+T('Previous','មុន')+'</button><button type="button" class="teach-btn teach-primary" onclick="moveTeachItem(1)" '+(teachItemIndex===items.length-1?'disabled':'')+'>'+T('Next','បន្ទាប់')+' →</button></div>':'';
+        }else{
+          const body=T(teach.bodyEn,teach.bodyKh), detail=T(teach.detailEn,teach.detailKh);
+          if(body)html+='<p class="teach-present-body">'+E(body)+'</p>';
+          if(detail){
+            const lines=teachLines(detail);
+            html+=(format==='steps'||format==='routine')?'<ol class="teach-present-steps">'+lines.map(line=>'<li>'+E(line)+'</li>').join('')+'</ol>':'<p class="teach-present-detail">'+E(detail)+'</p>';
+          }
+        }
+        if(teach.answerEn||teach.answerKh)html+='<div class="teach-actions"><button type="button" class="teach-btn" onclick="toggleTeachNotes()">'+E(teachNotesOpen?T('Hide teacher notes','លាក់កំណត់ចំណាំគ្រូ'):T('Show teacher notes','បង្ហាញកំណត់ចំណាំគ្រូ'))+'</button></div>'+(teachNotesOpen?'<p class="teach-note">'+E(T(teach.answerEn,teach.answerKh))+'</p>':'');
+        return html||'<p class="teach-note">'+E(T('This lesson still needs teaching content.','មេរៀននេះនៅត្រូវការមាតិកាបង្រៀន។'))+'</p>';
+      }
+      function renderTeachLesson(stage){
+        const d=getLesson(lessonId);if(!d){backTopics();return;}
+        const format=d.format||((d.pairs||[]).length?'flashcards':'');
+        const cardCount=listPairs(d,'cards').length;
+        const cardsOnly=format==='flashcards'||(!teachReady(d)&&cardCount);
+        if(cardsOnly)mode='cards';
+        const body=cardsOnly?(cardCount?revisionCards(cards()):'<p class="teach-note">'+E(T('Add flashcards to this lesson.','បន្ថែមកាតទៅមេរៀននេះ។'))+'</p>'):renderTeachContent(d);
+        stage.innerHTML='<section class="teach-shell lesson-present"><div class="revision-toolbar"><button class="teach-btn" onclick="backTopics()">← '+T('Back','ត្រឡប់')+'</button>'+(cardCount&&!cardsOnly?'<button class="teach-btn teach-primary" onclick="openFlashcards()">'+T('Flashcards','កាត')+'</button>':'')+'<button type="button" class="teach-btn print-work" onclick="printOpenLesson()">'+T('Print lesson','បោះពុម្ពមេរៀន')+'</button></div><p class="revision-eyebrow">'+E(formatLabel(format||'flashcards'))+'</p><h2>'+E(T(d.en,d.kh))+'</h2>'+body+lessonActionRow('editLesson(lessonIdForEdit())','uploadLesson(lessonIdForEdit())',"downloadLesson(lessonIdForEdit())",'deleteTopic(lessonIdForEdit())')+'</section>';
+      }
+      function renderFlashLesson(stage){
+        const d=getLesson(lessonId);if(!d){backTopics();return;}
+        mode='cards';
+        const p=cards();
+        stage.innerHTML='<section class="teach-shell revision-page"><div class="revision-toolbar"><button class="teach-btn" onclick="openLesson(lessonIdForEdit())">← '+T('Back to lesson','ត្រឡប់ទៅមេរៀន')+'</button></div><h2>'+E(T(d.en,d.kh))+'</h2>'+(p.length?revisionCards(p):'<p class="teach-note">'+E(T('This lesson has no flashcards yet.','មេរៀននេះមិនទាន់មានកាតទេ។'))+'</p>')+lessonActionRow('editLesson(lessonIdForEdit())','uploadLesson(lessonIdForEdit())',"downloadLesson(lessonIdForEdit())",'deleteTopic(lessonIdForEdit())')+'</section>';
+      }
+      function renderQuizLesson(stage){
+        const d=getLesson(lessonId);if(!d){backFromQuiz();return;}
+        const p=cards(), available=quizModes(d), title=E(T(d.en,d.kh));let body='';
+        if(mode==='match')body=revisionMatching(p);
+        if(mode==='blank')body=revisionBlank(d);
+        if(mode==='quiz')body=quizBody(d);
+        if(!available.includes(mode))body='<div class="teach-note">'+T('This quiz has no questions yet. Choose Edit quiz to add them.','សំណួរនេះមិនទាន់មានសំណួរទេ។ ជ្រើស កែប្រែសំណួរ ដើម្បីបន្ថែម។')+'</div>';
+        const modes=[['match','🔗',T('Line matching','ផ្គូផ្គងបន្ទាត់'),listPairs(d,'match').length],['blank','✏️',T('Fill in the blank','បំពេញចន្លោះ'),blankItems(d).length],['quiz','✅',T('Quiz','សំណួរ'),questions(d).length]].filter(item=>available.includes(item[0]));
+        const nav=modes.map(item=>'<button type="button" class="revision-nav-button '+(mode===item[0]?'is-active':'')+'" onclick="setMode(\''+item[0]+'\')"><span class="revision-nav-icon">'+item[1]+'</span><span class="revision-nav-copy"><strong>'+E(item[2])+'</strong><small>'+item[3]+'</small></span></button>').join('');
+        stage.innerHTML='<section class="teach-shell revision-page"><div class="revision-toolbar"><button class="teach-btn" onclick="backFromQuiz()">← '+T('Quiz','សំណួរ')+'</button><button class="teach-btn" onclick="editPractice(lessonIdForEdit(),stateSection())">'+T('Edit quiz','កែប្រែសំណួរ')+'</button><button type="button" class="teach-btn print-work" onclick="printOpenQuiz()">'+T('Print quiz','បោះពុម្ពសំណួរ')+'</button></div><h2>'+title+'</h2>'+(nav?'<nav class="revision-nav quiz-nav">'+nav+'</nav>':'')+'<div class="revision-work">'+body+'</div></section>';
+        if(mode==='match')requestAnimationFrame(showLines);
       }
       function lessonRender(stage){
         if(!stage)return;
+        const banner=document.getElementById('kiri-banner');
+        if(banner)banner.classList.add('hidden');
         if(state.activeSection&&(!SEC[state.activeSection]||removedModules.has(state.activeSection))){state.activeSection='';state.activeModule='map';updateHeaderUI();}
+        if(state.activeModule==='progress'&&typeof window.renderHubProgress==='function'){window.renderHubProgress(stage);return;}
+        if(state.activeModule==='class'&&typeof window.renderHubClass==='function'){window.renderHubClass(stage);return;}
+        if(state.activeModule==='guide'){state.activeModule='map';state.activeSection='';renderGuidePage(stage);return;}
+        if(state.activeModule==='letter'){renderLetterPage(stage);return;}
+        if(state.activeModule==='wheel'){renderWheelPage(stage);return;}
+        if(state.activeModule==='globe'&&typeof window.renderHubGlobe==='function'){window.renderHubGlobe(stage);return;}
+        if(state.activeModule==='create'){renderSubjectCreator(stage);return;}
+        if(state.activeModule==='lesson_type'){renderLessonTypePicker(stage);return;}
+        if(state.activeModule==='lesson_saved'){renderLessonSaved(stage);return;}
+        if(state.activeModule==='quiz_saved'){renderQuizSaved(stage);return;}
+        if(state.activeModule==='place_lesson'){renderPlaceLesson(stage);return;}
+        if(state.activeModule==='quiz'){renderQuizPage(stage);return;}
         if(!state.activeSection){renderWelcomeQuote();return;}
         if(state.activeModule==='map'){
-          const ids=allIds();stage.innerHTML=`<section class="teach-shell">${mascot()}<h2>${E(T(SEC[state.activeSection][0],SEC[state.activeSection][1]))}</h2><p class="teach-muted">${T('Choose a topic to review together.','ជ្រើសរើសប្រធានបទដើម្បីរំលឹកមេរៀនជាមួយគ្នា។')}</p>${state.activeSection.startsWith('custom_subject_')&&hasLevels(state.activeSection)?`<p class="teach-note">${T('Level '+normalizeLvl(state.currentLevel)+': add or edit lessons for this level. Select another level above to manage its lessons.','កម្រិត '+normalizeLvl(state.currentLevel)+'៖ បន្ថែម ឬកែប្រែមេរៀនសម្រាប់កម្រិតនេះ។ ជ្រើសរើសកម្រិតផ្សេងខាងលើ ដើម្បីគ្រប់គ្រងមេរៀន។')}</p>`:''}<div class="teach-grid">${ids.map(id=>{const d=getLesson(id);return `<div class="topic-card-wrap"><button type="button" class="teach-card topic-open" data-open-lesson="${E(id)}"><span>${topicIcon(id)}</span><strong>${E(T(d.en,d.kh))}</strong><small>${availableModes(d).length} ${availableModes(d).length===1?T('activity','សកម្មភាព'):T('activities','សកម្មភាព')}</small></button><button type="button" class="topic-delete" data-delete-lesson="${E(id)}" aria-label="${E(T('Delete topic','លុបប្រធានបទ')+': '+T(d.en,d.kh))}" title="${E(T('Delete topic','លុបប្រធានបទ'))}">🗑️ <span>${T('Delete','លុប')}</span></button></div>`;}).join('')}</div><div class="teach-actions"><button class="teach-btn" onclick="editLesson('')">＋ ${state.activeSection.startsWith('custom_subject_')&&hasLevels(state.activeSection)?T('Add lesson to Level '+normalizeLvl(state.currentLevel),'បន្ថែមមេរៀនទៅកម្រិត '+normalizeLvl(state.currentLevel)):T('Add a lesson','បន្ថែមមេរៀន')}</button>${customSubjects.some(x=>x.id===state.activeSection)?`<button type="button" class="teach-btn" onclick="event.stopPropagation();editSubject()">✏️ ${T('Edit module','កែប្រែមុខវិជ្ជា')}</button>`:''}${!moduleIsCore(state.activeSection)?`<button type="button" class="teach-btn module-delete" onclick="deleteModule()">🗑️ ${T('Delete module','លុបមុខវិជ្ជា')}</button>`:''}${removedCount()?`<button class="teach-btn" onclick="restoreTopics()">↶ ${T('Restore deleted topics','ស្ដារប្រធានបទដែលបានលុប')} (${removedCount()})</button>`:''}</div>${transferControls('module')}${lessonStorageError?`<p class="teach-error" role="alert">${E(storageWarning())}</p>`:''}<p class="teach-muted">${T('Changes are saved in this browser on this device.','ការកែប្រែត្រូវបានរក្សាទុកក្នុងកម្មវិធីរុករកលើឧបករណ៍នេះ។')}</p></section>`;stage.querySelectorAll('[data-open-lesson]').forEach(b=>b.onclick=()=>openLesson(b.dataset.openLesson));stage.querySelectorAll('[data-delete-lesson]').forEach(b=>b.onclick=()=>deleteTopic(b.dataset.deleteLesson));return;
+          const lessons=subjectLessons();
+          const ready=lessons.filter(id=>lessonReady(getLesson(id)));
+          const drafts=lessons.filter(id=>!lessonReady(getLesson(id)));
+          const levelNote=state.activeSection.startsWith('custom_subject_')&&hasLevels(state.activeSection)?`<p class="teach-note">${T('Level '+normalizeLvl(state.currentLevel)+': add or edit lessons for this level. Select another level in the sidebar to manage its lessons.','កម្រិត '+normalizeLvl(state.currentLevel)+'៖ បន្ថែម ឬកែប្រែមេរៀនសម្រាប់កម្រិតនេះ។ ជ្រើសរើសកម្រិតផ្សេងក្នុងរបារចំហៀង ដើម្បីគ្រប់គ្រងមេរៀន។')}</p>`:'';
+          const moduleButtons=[[T('Edit module','កែប្រែមុខវិជ្ជា'),'editSubject()']].concat(!moduleIsCore(state.activeSection)?[[T('Delete module','លុបមុខវិជ្ជា'),'deleteModule()']]:[]);
+          const moduleMenu=moduleButtons.map(item=>'<button type="button" class="teach-btn'+(item[0]===T('Delete module','លុបមុខវិជ្ជា')?' lesson-delete':'')+'" onclick="'+item[1]+'">'+E(item[0])+'</button>').join('');
+          const createControl='<button type="button" class="teach-btn teach-primary" onclick="openLessonTypePicker()">'+E(T('Create Lesson','បង្កើតមេរៀន'))+'</button><button type="button" class="teach-btn" onclick="downloadSubjectLesson()">'+E(T('Download Lesson','ទាញយកមេរៀន'))+'</button>';
+          const lessonCards=ready.length||drafts.length?`<div class="teach-grid">${ready.concat(drafts).map(id=>{const d=getLesson(id);const draft=!lessonReady(d);return `<article class="topic-card-wrap"><button type="button" class="teach-card topic-open" data-open-lesson="${E(id)}"><span class="topic-icon">${topicIcon(id)}</span><strong>${E(T(d.en,d.kh)||T('Untitled lesson','មេរៀនគ្មានចំណងជើង'))}</strong><small>${E(draft?T('Needs content','ត្រូវការមាតិកា'):formatLabel(lessonFormatOf(d)))}</small></button>${lessonActionRow("editLesson('"+id+"')","uploadLesson('"+id+"')","downloadLesson('"+id+"')","deleteTopic('"+id+"')")}</article>`;}).join('')}</div>`:`<p class="teach-note">${T('No lessons yet.','មិនទាន់មានមេរៀនទេ។')}</p>`;
+          stage.innerHTML=`<section class="teach-shell subject-page"><div class="subject-head"><div><h2>${E(T(SEC[state.activeSection][0],SEC[state.activeSection][1]))}</h2><p class="teach-muted">${T('Lessons created for this module.','មេរៀនដែលបានបង្កើតសម្រាប់មុខវិជ្ជានេះ។')}</p><p class="subject-lesson-total">${E(lessonCountLabel(ready.length))}</p></div><div class="subject-head-actions">${createControl}${moduleMenu}</div></div>${levelNote}${lessonCards}${removedCount()?`<button class="teach-btn" onclick="restoreTopics()">↶ ${T('Restore deleted topics','ស្ដារប្រធានបទដែលបានលុប')} (${removedCount()})</button>`:''}${lessonStorageError?`<p class="teach-error" role="alert">${E(storageWarning())}</p>`:''}</section>`;
+          stage.querySelectorAll('[data-open-lesson]').forEach(b=>b.onclick=()=>openLesson(b.dataset.openLesson));
+          return;
         }
-        if(state.activeModule==='edit_lesson'){editorRender(stage);return;}
+        if(state.activeModule==='edit_lesson'||state.activeModule==='edit_practice'){editorRender(stage);return;}
+        if(state.activeModule==='teach_lesson'){renderTeachLesson(stage);return;}
+        if(state.activeModule==='flash_lesson'){renderFlashLesson(stage);return;}
+        if(state.activeModule==='quiz_lesson'){renderQuizLesson(stage);return;}
         if(state.activeModule!=='new_lesson'){state.activeModule='map';lessonRender(stage);return;}
         const d=getLesson(lessonId);if(!d){backTopics();return;}
         const p=cards(),available=availableModes(d),title=E(T(d.en,d.kh));let body='';
@@ -5117,15 +6116,18 @@
         ].filter(x=>available.includes(x[0]));
         const nav=modes.map(x=>'<button type="button" class="revision-nav-button '+(mode===x[0]?'is-active':'')+'" aria-pressed="'+(mode===x[0])+'" onclick="setMode(\''+x[0]+'\')"><span class="revision-nav-icon">'+x[1]+'</span><span class="revision-nav-copy"><strong>'+E(x[2])+'</strong><small>'+E(x[3])+' · '+x[4]+'</small></span></button>').join('');
         const safeNote=(lessonId==='b_touch'||lessonId==='care_boundaries')?'<p>'+T('Do not ask children to share personal experiences with the class. They can speak privately with a trusted adult.','កុំសុំឱ្យកុមារចែករំលែកបទពិសោធន៍ផ្ទាល់ខ្លួនមុខថ្នាក់។ ពួកគេអាចនិយាយជាឯកជនជាមួយមនុស្សធំដែលទុកចិត្ត។')+'</p>':'';
-        stage.innerHTML='<section class="teach-shell revision-page"><div class="revision-toolbar"><button class="teach-btn" onclick="backTopics()">← '+T('All topics','ប្រធានបទទាំងអស់')+'</button><button class="teach-btn" onclick="editLesson(lessonIdForEdit())">✏️ '+T('Edit lesson','កែប្រែមេរៀន')+'</button>'+transferControls('lesson')+'</div><div class="revision-title-row"><span class="revision-title-icon" aria-hidden="true">'+topicIcon(lessonId)+'</span><div><p class="revision-eyebrow">'+T('REVISION TOPIC','ប្រធានបទរំលឹកមេរៀន')+'</p><h2>'+title+'</h2></div></div><div class="revision-tip"><span aria-hidden="true">💡</span><div><strong>'+T('Revision tip','គន្លឹះរំលឹកមេរៀន')+'</strong><p>'+T('Ask students what they remember, practise together, then check understanding with a quiz.','សួរសិស្សអំពីអ្វីដែលពួកគេចងចាំ អនុវត្តជាមួយគ្នា រួចប្រើសំណួរដើម្បីពិនិត្យការយល់ដឹង។')+'</p>'+safeNote+'</div></div>'+(nav?'<nav class="revision-nav" aria-label="'+E(T('Revision activities','សកម្មភាពរំលឹកមេរៀន'))+'">'+nav+'</nav>':'')+'<div class="revision-work">'+body+'</div></section>';
+        stage.innerHTML='<section class="teach-shell revision-page"><div class="revision-toolbar"><button class="teach-btn" onclick="backTopics()">← '+T('All topics','ប្រធានបទទាំងអស់')+'</button></div><div class="revision-title-row"><span class="revision-title-icon" aria-hidden="true">'+topicIcon(lessonId)+'</span><div><p class="revision-eyebrow">'+T('REVISION TOPIC','ប្រធានបទរំលឹកមេរៀន')+'</p><h2>'+title+'</h2></div></div><div class="revision-tip"><span aria-hidden="true">💡</span><div><strong>'+T('Revision tip','គន្លឹះរំលឹកមេរៀន')+'</strong><p>'+T('Ask students what they remember, practise together, then check understanding with a quiz.','សួរសិស្សអំពីអ្វីដែលពួកគេចងចាំ អនុវត្តជាមួយគ្នា រួចប្រើសំណួរដើម្បីពិនិត្យការយល់ដឹង។')+'</p>'+safeNote+'</div></div>'+(nav?'<nav class="revision-nav" aria-label="'+E(T('Revision activities','សកម្មភាពរំលឹកមេរៀន'))+'">'+nav+'</nav>':'')+'<div class="revision-work">'+body+'</div>'+lessonActionRow('editLesson(lessonIdForEdit())','uploadLesson(lessonIdForEdit())',"downloadLesson(lessonIdForEdit())",'deleteTopic(lessonIdForEdit())')+'</section>';
         if(mode==='match')requestAnimationFrame(showLines);
       }
       window.addEventListener('resize',showLines);
-      Object.assign(window,{openLesson,backTopics,deleteTopic,restoreTopics,setMode,shuffleMatches,checkBlank,moveBlank,moveCard,flipCard,pickItem,dropItem,beginDrag,checkTyping,quizChoice,quizNext,editLesson,resizeActivity,uploadItemImage,removeItemImage,saveLesson,resetLesson,exportLessons,importLessons,chooseLessonFile,lessonIdForEdit:()=>lessonId,refreshLessonLanguage:()=>{if(document.getElementById('lab-workspace').classList.contains('hidden'))return;if(state.activeModule==='edit_lesson')syncEditorDraft();renderActiveStage();}});
+      Object.assign(window,{openLesson,openQuizLesson,openFlashcards,backFromQuiz,backTopics,moveTeachItem,changeLessonFormat,changeLessonModule,addTeachItem,editPractice,addQuizPractice,toggleTeachNotes,deleteTopic,restoreTopics,setMode,shuffleMatches,checkBlank,moveBlank,moveCard,flipCard,printSavedLesson,printSavedQuiz,printOpenLesson,printOpenQuiz,printQuizRecord,pickItem,dropItem,beginDrag,checkTyping,quizChoice,quizNext,editLesson,resizeActivity,resizeTeachItems,uploadItemImage,removeItemImage,saveLesson,resetLesson,exportLessons,importLessons,chooseLessonFile,toggleActionMenu,openLessonTypePicker,chooseLessonType,downloadLesson,uploadLesson,downloadSelectedModule,downloadSubjectLesson,returnToSavedModule,confirmLessonUpload,cancelLessonUpload,lessonIdForEdit:()=>lessonId,stateSection:()=>state.activeSection,refreshLessonLanguage:()=>{if(document.getElementById('lab-workspace').classList.contains('hidden'))return;if(state.activeModule==='edit_lesson'||state.activeModule==='edit_practice')syncEditorDraft();renderActiveStage();}});
 
       function renderActiveStage() {
-        lessonRender(document.getElementById("active-stage")); return;
-        const stage = document.getElementById('active-stage');
+        const stage=document.getElementById("active-stage");
+        lessonRender(stage);
+        if(stage)stage.dataset.haloView=[state.activeModule||'',state.activeSection||'',subjectFormat||'',lessonId||'',mode||'',document.getElementById('lesson-editor')?'editor':''].join('|');
+        if(typeof window.haloSync==='function')window.haloSync();
+        return;
         if (!stage) return;
         const mod = state.activeModule;
         const lvl = normalizeLvl(state.currentLevel);
@@ -5361,22 +6363,27 @@
       let wheelNames=[], wheelRemaining=[], wheelRotation=0, wheelBusy=false, wheelTimer=null;
       try {const saved=JSON.parse(localStorage.getItem(WHEEL_KEY)||'[]');if(Array.isArray(saved))wheelNames=saved.filter(n=>typeof n==='string'&&n.trim());}catch(e){}
       wheelRemaining=wheelNames.map((_,i)=>i);
-      const wheelColors=['#38bdf8','#fbbf24','#fb7185','#34d399','#a78bfa','#fb923c','#60a5fa','#f472b6'];
-      function wheelDraw(){const c=document.getElementById('class-wheel-canvas');if(!c)return;const ctx=c.getContext('2d'), n=wheelNames.length;ctx.clearRect(0,0,400,400);if(!n){ctx.fillStyle='#e2e8f0';ctx.beginPath();ctx.arc(200,200,190,0,2*Math.PI);ctx.fill();ctx.fillStyle='#475569';ctx.font='bold 20px sans-serif';ctx.textAlign='center';ctx.fillText(T('Add names to start','បន្ថែមឈ្មោះដើម្បីចាប់ផ្តើម'),200,207);return;}
-        for(let i=0;i<n;i++){const a=-Math.PI/2+i*2*Math.PI/n,b=-Math.PI/2+(i+1)*2*Math.PI/n;ctx.beginPath();ctx.moveTo(200,200);ctx.arc(200,200,190,a,b);ctx.closePath();ctx.fillStyle=wheelColors[i%wheelColors.length];ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke();if(n<=24){ctx.save();ctx.translate(200,200);ctx.rotate((a+b)/2);ctx.textAlign='right';ctx.fillStyle='#172554';ctx.font=`bold ${n>12?12:16}px sans-serif`;let name=wheelNames[i];if(name.length>17)name=name.slice(0,16)+'…';ctx.fillText(name,176,5);ctx.restore();}}
-        ctx.beginPath();for(let point=0;point<10;point++){const angle=-Math.PI/2+point*Math.PI/5,radius=point%2===0?12:5.4,x=200+Math.cos(angle)*radius,y=200+Math.sin(angle)*radius;if(point===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.closePath();ctx.fillStyle='#4c1d95';ctx.fill();}
+      const wheelColors=['#e23b3b','#f08a24','#f0c419','#3cb44b','#1f9ad6','#3d5bd9','#8b4ad6','#e24b9a'];
+      function wheelInk(hex){
+        const value=parseInt(hex.slice(1),16), r=(value>>16)&255, g=(value>>8)&255, b=value&255;
+        return ((0.2126*r)+(0.7152*g)+(0.0722*b))/255>0.62?'#1c2833':'#ffffff';
+      }
+      function wheelDraw(){const c=document.getElementById('class-wheel-canvas');if(!c)return;const ctx=c.getContext('2d'), n=wheelNames.length, size=c.width, cx=size/2, cy=size/2, radius=size/2-18;ctx.clearRect(0,0,size,size);ctx.beginPath();ctx.arc(cx,cy,radius+10,0,2*Math.PI);ctx.fillStyle='#1f4e79';ctx.fill();ctx.beginPath();ctx.arc(cx,cy,radius+4,0,2*Math.PI);ctx.fillStyle='#ffffff';ctx.fill();if(!n){ctx.beginPath();ctx.arc(cx,cy,radius,0,2*Math.PI);ctx.fillStyle='#eef3f8';ctx.fill();return;}
+        const hubClear=58, nameRoom=radius-hubClear-18;
+        for(let i=0;i<n;i++){const a=-Math.PI/2+i*2*Math.PI/n,b=-Math.PI/2+(i+1)*2*Math.PI/n,mid=(a+b)/2,slice=wheelColors[i%wheelColors.length];ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,radius,a,b);ctx.closePath();ctx.fillStyle=slice;ctx.fill();ctx.strokeStyle='#ffffff';ctx.lineWidth=3;ctx.stroke();if(n<=24){ctx.save();ctx.translate(cx,cy);ctx.rotate(mid);const flip=Math.cos(mid)<0;if(flip)ctx.rotate(Math.PI);ctx.textAlign=flip?'left':'right';ctx.textBaseline='middle';ctx.fillStyle=wheelInk(slice);let fontSize=n>12?18:26;ctx.font=`700 ${fontSize}px "DM Sans", sans-serif`;let name=wheelNames[i];while(name.length>1&&ctx.measureText(name).width>nameRoom){name=name.slice(0,-1);ctx.font=`700 ${fontSize}px "DM Sans", sans-serif`;}if(name!==wheelNames[i])name=name.slice(0,Math.max(1,name.length-1))+'…';while(fontSize>10&&ctx.measureText(name).width>nameRoom){fontSize-=1;ctx.font=`700 ${fontSize}px "DM Sans", sans-serif`;}ctx.fillText(name,flip?-(radius-16):radius-16,0);ctx.restore();}}
+        ctx.beginPath();ctx.arc(cx,cy,28,0,2*Math.PI);ctx.fillStyle='#ffffff';ctx.fill();}
       let wheelCloseTimer = null;
-      function openWheel(){playSound('click');const modal=document.getElementById('wheel-modal');clearTimeout(wheelCloseTimer);modal.classList.remove('wheel-closing');modal.hidden=false;document.getElementById('wheel-names').value=wheelNames.join('\n');document.getElementById('wheel-result').textContent='Ready to spin!';wheelDraw();document.getElementById('wheel-close').focus();}
+      function openWheel(){openHubPage('wheel');}
       function clearWheelNames(){
         wheelNames=[];wheelRemaining=[];
         const names=document.getElementById('wheel-names');if(names)names.value='';
         try{localStorage.removeItem(WHEEL_KEY);}catch(e){}
         wheelDraw();
       }
-      function closeWheel(){if(wheelBusy)return;const modal=document.getElementById('wheel-modal');if(modal.hidden)return;clearWheelNames();modal.classList.add('wheel-closing');clearTimeout(wheelCloseTimer);wheelCloseTimer=setTimeout(()=>{modal.hidden=true;modal.classList.remove('wheel-closing');document.getElementById('open-wheel').focus();},200);}
-      document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.getElementById('wheel-modal').hidden)closeWheel();});
-      function saveWheelNames(){if(wheelBusy)return;let names=document.getElementById('wheel-names').value.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean);wheelNames=names;wheelRemaining=names.map((_,i)=>i);try{localStorage.setItem(WHEEL_KEY,JSON.stringify(names));}catch(e){document.getElementById('wheel-result').textContent='Names are ready for this session, but could not be saved on this browser.';wheelDraw();return;}document.getElementById('wheel-result').textContent=names.length?`${names.length} ${names.length===1?'name':'names'} saved.`:'Add at least one name.';wheelDraw();}
-      function resetWheelCycle(){if(wheelBusy)return;clearWheelNames();document.getElementById('wheel-result').textContent=T('Add names for a new round.','បន្ថែមឈ្មោះសម្រាប់ជុំថ្មី។');}
+      function closeWheel(){if(wheelBusy)return;if(state.activeModule==='wheel'){state.activeModule='map';state.activeSection='';saveState();updateHeaderUI();renderActiveStage();}}
+      function saveWheelNames(){if(wheelBusy)return;const field=document.getElementById('wheel-names'),result=document.getElementById('wheel-result');if(!field)return;let names=field.value.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean);wheelNames=names;wheelRemaining=names.map((_,i)=>i);try{localStorage.setItem(WHEEL_KEY,JSON.stringify(names));if(typeof window.syncHubRosterFromNames==='function')window.syncHubRosterFromNames(names);}catch(e){if(result)result.textContent='Names are ready for this session, but could not be saved on this browser.';wheelDraw();return;}if(result)result.textContent=names.length?`${names.length} ${names.length===1?'name':'names'} saved.`:'Add at least one name.';wheelDraw();}
+      function loadWheelNames(names){wheelNames=Array.isArray(names)?names.filter(n=>typeof n==='string'&&n.trim()):[];wheelRemaining=wheelNames.map((_,i)=>i);try{localStorage.setItem(WHEEL_KEY,JSON.stringify(wheelNames));}catch(e){}const field=document.getElementById('wheel-names');if(field)field.value=wheelNames.join('\n');wheelDraw();}
+      function resetWheelCycle(){if(wheelBusy)return;wheelRemaining=wheelNames.map((_,i)=>i);const result=document.getElementById('wheel-result');if(result)result.textContent=wheelNames.length?T('New round! Everyone can be picked again.','ជុំថ្មី! អ្នករាល់គ្នាអាចត្រូវបានជ្រើសម្ដងទៀត។'):T('Add names for a new round.','បន្ថែមឈ្មោះសម្រាប់ជុំថ្មី។');wheelDraw();}
       function playWheelSpinSounds(){
         // Start audio directly from the click, then slow the ticks as the wheel slows.
         try { playSound('wheelTick'); } catch (e) {}
@@ -5384,14 +6391,14 @@
           setTimeout(() => { if (wheelBusy && state.soundOn) { try { playSound('wheelTick'); } catch (e) {} } }, Math.round(delay));
         }
       }
-      function spinClassWheel(){if(wheelBusy)return;if(!wheelNames.length){document.getElementById('wheel-result').textContent='Add and save at least one name first.';return;}if(!wheelRemaining.length){wheelRemaining=wheelNames.map((_,i)=>i);document.getElementById('wheel-result').textContent='New round! Everyone can be picked again.';}
+      function spinClassWheel(){if(wheelBusy)return;const result=document.getElementById('wheel-result');if(!wheelNames.length){if(result)result.textContent='Add and save at least one name first.';return;}if(!wheelRemaining.length){wheelRemaining=wheelNames.map((_,i)=>i);if(result)result.textContent='New round! Everyone can be picked again.';}
         const pick=Math.floor(Math.random()*wheelRemaining.length), winner=wheelRemaining.splice(pick,1)[0], n=wheelNames.length;
         const target=((360-((winner+0.5)*360/n))%360+360)%360, current=((wheelRotation%360)+360)%360;
-        wheelRotation+=1440+((target-current+360)%360);wheelBusy=true;document.getElementById('wheel-result').textContent='Spinning…';document.getElementById('wheel-spin').disabled=true;const canvas=document.getElementById('class-wheel-canvas');canvas.style.transform=`rotate(${wheelRotation}deg)`;
+        wheelRotation+=1440+((target-current+360)%360);wheelBusy=true;const spin=document.getElementById('wheel-spin');if(result)result.textContent='Spinning…';if(spin)spin.disabled=true;const canvas=document.getElementById('class-wheel-canvas');if(canvas)canvas.style.transform=`rotate(${wheelRotation}deg)`;
         playWheelSpinSounds();
-        wheelTimer=setTimeout(()=>{wheelBusy=false;document.getElementById('wheel-spin').disabled=false;document.getElementById('wheel-result').textContent=wheelNames[winner];playSound('success');},4100);
+        wheelTimer=setTimeout(()=>{wheelBusy=false;const spinBtn=document.getElementById('wheel-spin'),resultEl=document.getElementById('wheel-result');if(spinBtn)spinBtn.disabled=false;if(resultEl)resultEl.textContent=wheelNames[winner];if(typeof window.haloAnnounceWheel==='function')window.haloAnnounceWheel(wheelNames[winner]);playSound('success');},4100);
       }
-      Object.assign(window,{chooseClassAnswer,nextClassRound,openOriginalActivity,openTruthGame,chooseTruth,nextTruth,openWheel,closeWheel,saveWheelNames,resetWheelCycle,spinClassWheel});
+      Object.assign(window,{chooseClassAnswer,nextClassRound,openOriginalActivity,openTruthGame,chooseTruth,nextTruth,openWheel,closeWheel,saveWheelNames,resetWheelCycle,spinClassWheel,loadWheelNames,showGuideStep,openDemoLesson,hubLessonTools:{T,E,getLesson,lessonReady,allIds,selectSection,selectLevel,openLesson,normalizeLvl,renderActiveStage,showToast}});
 
       // Purpose-built games replace repeated activities and abstract dials.
       const FRESH_GAMES = {
@@ -5500,13 +6507,31 @@
 
 
       let moduleCloseTimer=null;
-      function closeModuleMenu(){const creator=document.getElementById('subject-creator');if(creator&&!creator.hidden)closeSubjectCreator();const panel=document.getElementById('module-menu-panel'), button=document.getElementById('module-menu-button');button.setAttribute('aria-expanded','false');if(panel.hidden)return;panel.classList.add('module-closing');clearTimeout(moduleCloseTimer);moduleCloseTimer=setTimeout(()=>{panel.hidden=true;panel.classList.remove('module-closing');if(!state.activeSection)renderWelcomeQuote();},200);}
-      function toggleModuleMenu(){playSound('click');refreshSubjectMenu();const panel=document.getElementById('module-menu-panel'), button=document.getElementById('module-menu-button');if(!panel.hidden&&!panel.classList.contains('module-closing')){closeModuleMenu();return;}clearTimeout(moduleCloseTimer);panel.classList.remove('module-closing');panel.hidden=false;if(!state.activeSection){const stage=document.getElementById('active-stage');if(stage)stage.innerHTML='';}button.setAttribute('aria-expanded','true');panel.querySelectorAll('[data-section]').forEach(el=>el.setAttribute('aria-current',String(el.getAttribute('data-section')===state.activeSection)));}
-      function chooseMenuModule(section){closeModuleMenu();selectSection(section);}
-      function returnToLanding(){undoableTopics.clear();closeModuleMenu();state.activeModule='map';saveState();document.getElementById('lab-workspace').classList.add('hidden');document.getElementById('landing-screen').classList.remove('hidden');document.getElementById('landing-screen').scrollIntoView({block:'start'});}
-      document.addEventListener('click',e=>{const wrap=document.getElementById('module-menu-wrap');if(wrap&&!wrap.contains(e.target))closeModuleMenu();});
-      document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('module-menu-panel').hidden){closeModuleMenu();document.getElementById('module-menu-button').focus();}});
-      Object.assign(window,{toggleModuleMenu,closeModuleMenu,chooseMenuModule,returnToLanding});
+      function closeModuleMenu(){const creator=document.getElementById('subject-creator');if(creator&&!creator.hidden){creator.hidden=true;creator.reset();const card=creator.closest('.module-modal-card');if(card)card.classList.remove('creator-active');editingSubjectId=null;const error=document.getElementById('subject-error');if(error)error.textContent='';}const panel=document.getElementById('module-menu-panel');if(!panel||panel.hidden)return;panel.classList.add('module-closing');clearTimeout(moduleCloseTimer);moduleCloseTimer=setTimeout(()=>{panel.hidden=true;panel.classList.remove('module-closing');if(!state.activeSection)renderWelcomeQuote();},260);}
+      function toggleModuleMenu(){playSound('click');refreshSubjectMenu();syncSidebarSelection();if(isMobileNav())toggleSidebar();}
+      function openHubPage(page){if(page==='guide'){openHomeGuide();return;}playSound('click');undoableTopics.clear();const pages=['class','progress','wheel','globe','letter','create','quiz'];state.activeSection='';state.activeModule=pages.includes(page)?page:'map';if(page==='create')editingSubjectId=null;saveState();updateHeaderUI();renderActiveStage();closeSidebar();}
+      function chooseMenuModule(section){selectSection(section);closeSidebar();}
+      function returnToHubHome(){undoableTopics.clear();closeModuleMenu();closeSidebar();document.getElementById('landing-screen')?.classList.add('hidden');document.getElementById('lab-workspace')?.classList.remove('hidden');state.activeSection='';state.activeModule='await_subject';saveState();updateHeaderUI();refreshSubjectMenu();renderWelcomeQuote();if(isMobileNav())setSidebarOpen(false);if(typeof window.haloSync==='function')window.haloSync();}
+      async function returnToLanding(){
+        if(startTransitionBusy) return;
+        startTransitionBusy = true;
+        undoableTopics.clear();
+        closeModuleMenu();
+        closeSidebar();
+        state.activeModule='map';
+        saveState();
+        try {
+          await runLandingTransition();
+        } finally {
+          startTransitionBusy = false;
+          const startButton=document.querySelector('#landing-screen button[onclick="startLab()"]');
+          if(startButton)startButton.disabled=false;
+        }
+      }
+      document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const panel=document.getElementById('module-menu-panel');if(panel&&!panel.hidden){closeModuleMenu();return;}if(document.body.classList.contains('sidebar-open'))closeSidebar();if(document.getElementById('home-help-dialog')&&!document.getElementById('home-help-dialog').hidden)closeHomeHelp();});
+      window.addEventListener('resize',()=>{if(isMobileNav()){document.body.classList.remove('sidebar-collapsed');syncSidebarControls();}else{document.body.classList.remove('sidebar-open');setSidebarCollapsed(readSidebarCollapsed(),false);}placeHomeMap();});
+      applySidebarPreference();
+      Object.assign(window,{toggleModuleMenu,closeModuleMenu,chooseMenuModule,returnToLanding,returnToHubHome,toggleSidebar,closeSidebar,hideSidebar,showSidebar,syncSidebarControls,openHubPage,openDemoLesson,openLetterPage,openHomeHelp,closeHomeHelp,openHomeGuide});
 
       // A playful simulation, separate from real-world road-crossing guidance.
       let crossingGame = {started:false,finished:false,score:0,row:4,col:3,timer:null,message:''};
@@ -5519,7 +6544,7 @@
       function renderCrossingGame(stage){const g=crossingGame;let rows='';for(let row=0;row<5;row++){rows+=`<div class="cross-row ${row===0||row===4?'cross-path':'cross-road'}">`;for(let col=0;col<7;col++){const isPlayer=g.row===row&&g.col===col,car=row>=1&&row<=3&&g.lanes?.[row-1]?.includes(col);rows+=`<div class="cross-cell">${isPlayer?'<span class="cross-player" aria-label="HALO">🐯</span>':car?`<span class="cross-car" aria-label="Car">${row===2?'🚙':'🚗'}</span>`:''}</div>`;}rows+='</div>';}
         stage.innerHTML=`<div class="cross-shell"><div class="cross-top"><button class="cross-back" type="button" onclick="goHome()">← All activities</button><span class="cross-badge">⭐ ${g.score} / 3</span></div><div class="cross-intro"><div class="cross-kicker">🚦 ROAD SAFETY · LEVEL 3</div><h2>Crossing Adventure</h2><p>Help HALO cross the road three times. Watch for moving cars!</p></div><div class="cross-board" aria-label="Game board with roads, cars and HALO">${rows}</div><p class="cross-message" role="status">${g.finished?'🎉 '+g.message:g.started?g.message:'Ready to play?'}</p>${!g.started||g.finished?`<div class="cross-actions"><button type="button" class="cross-play" onclick="startCrossingGame()">${g.finished?'Play again ↻':'Start game →'}</button>${g.finished?'<button type="button" class="cross-secondary" onclick="goToNextIsland(\'r_cross\')">Next activity →</button>':''}</div>`:`<div class="cross-controls" aria-label="Game controls"><button type="button" class="cross-up" onclick="moveCrossing(-1,0)" aria-label="Move up">↑</button><button type="button" onclick="moveCrossing(0,-1)" aria-label="Move left">←</button><button type="button" onclick="moveCrossing(1,0)" aria-label="Move down">↓</button><button type="button" onclick="moveCrossing(0,1)" aria-label="Move right">→</button></div><p class="cross-keyhint">Tap the arrows or use your keyboard.</p>`}<div class="cross-reminder">In real life: stop, look both ways and listen. Use a safe crossing and ask an adult for help when needed.</div></div>`;
       }
-      document.addEventListener('keydown',e=>{if(state.activeSection!=='road'||state.activeModule!=='r_cross'||normalizeLvl(state.currentLevel)!==3||!crossingGame.started||crossingGame.finished)return;const menu=document.getElementById('module-menu-panel'),wheel=document.getElementById('wheel-modal');if((menu&&!menu.hidden)||(wheel&&!wheel.hidden)||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;const moves={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};if(moves[e.key]){e.preventDefault();moveCrossing(...moves[e.key]);}});
+      document.addEventListener('keydown',e=>{if(state.activeSection!=='road'||state.activeModule!=='r_cross'||normalizeLvl(state.currentLevel)!==3||!crossingGame.started||crossingGame.finished)return;const menu=document.getElementById('module-menu-panel');if((menu&&!menu.hidden)||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;const moves={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};if(moves[e.key]){e.preventDefault();moveCrossing(...moves[e.key]);}});
       Object.assign(window,{startCrossingGame,moveCrossing});
 
       setKiriMessage(HALO_ENCOURAGEMENTS[0].main, HALO_ENCOURAGEMENTS[0].sub, false);

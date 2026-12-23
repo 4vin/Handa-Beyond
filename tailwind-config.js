@@ -1,12 +1,10 @@
-
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
-            title: ['Fredoka', 'Nunito', 'sans-serif'],
-            sans: ['Nunito', 'sans-serif']
+            title: ['"DM Sans"', 'Nunito', 'sans-serif'],
+            sans: ['"DM Sans"', 'Nunito', 'sans-serif']
           }
         }
       }
     };
-  
